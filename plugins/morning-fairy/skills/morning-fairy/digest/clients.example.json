@@ -3,18 +3,40 @@
   "clients": [
     {
       "name": "acme",
-      "patterns": ["/acme-platform", "/acme-api"],
-      "labels": ["Acme Corp"]
+      "patterns": [
+        "/acme-platform",
+        "/acme-api"
+      ],
+      "labels": [
+        "Acme Corp"
+      ],
+      "sites": [
+        "acme"
+      ]
     },
     {
       "name": "zephyr",
-      "patterns": ["/zephyr"],
-      "labels": ["Zephyr"]
+      "patterns": [
+        "/zephyr"
+      ],
+      "labels": [
+        "Zephyr"
+      ],
+      "sites": [
+        "zephyr"
+      ]
     },
     {
       "name": "internal",
-      "patterns": ["/admin", "/tooling", "/.claude/skills"],
-      "labels": ["Internal", "Admin"]
+      "patterns": [
+        "/admin",
+        "/tooling",
+        "/.claude/skills"
+      ],
+      "labels": [
+        "Internal",
+        "Admin"
+      ]
     }
   ],
   "_comment_fill_tempo": "Optional, macOS: the brief's Fill Tempo button (Hours tab). `tempo_url` is your own Tempo timesheet page and is required: without it the button does not show. `work_items` is one sentence the session is told about where internal work goes. `folder` is where the Terminal session opens (your home folder when it is not a folder). Delete the block to turn the button off.",
@@ -22,5 +44,27 @@
     "tempo_url": "https://your-site.atlassian.net/plugins/servlet/ac/io.tempo.jira/tempo-app#!/my-work/week",
     "work_items": "Internal meetings go on ADMIN-8; R&D and knowledge sharing on ADMIN-3.",
     "folder": "~/Documents/admin"
-  }
+  },
+  "_comment_sites": "`sites` (optional): case-insensitive pieces of a page's address or title that tie a Chrome visit to that client (browser_activity.py). A visit matching no client is dropped and never printed.",
+  "_comment_work_items": "`work_items` (optional): the work items a row on the Approve and log card may be switched to with its dropdown. The page sends only the key; the project and billable flag always come from this list.",
+  "work_items": [
+    {
+      "key": "ACME-10",
+      "project": "Acme",
+      "billable": true,
+      "label": "Acme, billable"
+    },
+    {
+      "key": "ACME-1",
+      "project": "Acme",
+      "billable": false,
+      "label": "Acme, non-billable"
+    },
+    {
+      "key": "INT-8",
+      "project": "Internal",
+      "billable": false,
+      "label": "Internal meetings"
+    }
+  ]
 }

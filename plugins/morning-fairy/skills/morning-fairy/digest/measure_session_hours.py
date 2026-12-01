@@ -18,6 +18,10 @@ Usage:
   python3 -I measure_session_hours.py --start 2026-11-12 --client acme --json
   python3 -I measure_session_hours.py --start 2026-11-09 --meetings meetings.json
 
+--activity takes [{"client": "acme", "kind": "slack"|"email"|"browser", "at": "...", "end": optional, "title": channel,
+subject or site}] (browser_activity.py writes the browser part) and, with --spans, lists them as stretches that start
+left out. They never change the per-client totals: what she sent is evidence of work, the minutes around it a guess.
+
 --meetings takes [{"client": "acme", "start": "2026-11-12T16:00", "end": "...Z or local", "title": optional}]
 and unions those intervals in too, so a meeting attended with no session open still
 counts. The brief already fetches the calendar; pass what it found. An entry with
@@ -304,7 +308,7 @@ def _cut(a, b, holes):
     return out
 
 
-def span_rows(projects_dir, clients, gap_minutes, lo, hi, meetings_path=None, include_unattended=False):
+def span_rows(projects_dir, clients, gap_minutes, lo, hi, meetings_path=None, include_unattended=False, activity_path=None):
     """{date: [stretch]} for --spans: each session stretch, each meeting and each quiet stretch before a reply, split at
     midnight, clipped to the window. A quiet stretch is cut wherever you were in a meeting, away (a meetings entry with
     "away": true, such as an out-of-office block, drawn nowhere) or typing in another session."""
@@ -318,6 +322,10 @@ def span_rows(projects_dir, clients, gap_minutes, lo, hi, meetings_path=None, in
                 holes.append((a, b))
                 if not m.get("away"):
                     items.append((m.get("client", "unattributed"), a, b, None, str(m.get("title") or "Meeting")[:60], "meeting"))
+    if activity_path:
+        for c, a, b, n, t, kind in activity_stretches(activity_path, gap_minutes):
+            holes.append((a, b))  # busy in Slack, email or a page: not reading the session
+            items.append((c, a, b, n, t, kind))
     for c, a, b, n, t in quiet_windows(projects_dir, clients, gap_minutes):
         items += [(c, x, y, n, t, "quiet") for x, y in _cut(a, b, holes)]
     out = {}
@@ -335,8 +343,47 @@ def span_rows(projects_dir, clients, gap_minutes, lo, hi, meetings_path=None, in
                 elif kind == "quiet":
                     row["words"] = n
                     row["counted"] = False
+                elif kind in ACTIVITY_LEAD:
+                    row["items"] = n
+                    row["counted"] = False
                 out.setdefault(str(day), []).append(row)
             start = stop
+    return out
+
+
+ACTIVITY_LEAD = {"slack": 5, "email": 10, "browser": 1}  # minutes before each item counted as working on it
+
+
+def activity_stretches(activity_path, gap_minutes):
+    """Slack messages and emails she sent and pages she had open (1 Dec 2026), from --activity: a JSON list of
+    {"client", "kind": "slack"|"email"|"browser", "at", optional "end", "title"}. Each item is the ACTIVITY_LEAD minutes
+    before "at" (or "at" to "end" for a page visit); items of one client and kind under --gap apart join into one stretch.
+    -> [(client, start, end, items, title, kind)]. These are estimates: the brief draws them left out until she ticks them."""
+    with open(activity_path) as fh:
+        raw = json.load(fh)
+    gap = dt.timedelta(minutes=gap_minutes)
+    groups = {}
+    for x in raw:
+        kind = x.get("kind")
+        if kind not in ACTIVITY_LEAD or not x.get("at"):
+            continue
+        at = dt.datetime.fromisoformat(x["at"]).astimezone()
+        end = dt.datetime.fromisoformat(x["end"]).astimezone() if x.get("end") else at
+        a = min(at, end) - dt.timedelta(minutes=ACTIVITY_LEAD[kind])
+        groups.setdefault((x.get("client") or "unattributed", kind), []).append((min(at, end), a, max(at, end), str(x.get("title") or "")[:60]))
+    out = []
+    for (client, kind), ivs in groups.items():
+        ivs.sort()
+        cur = None
+        for raw, a, b, t in ivs:
+            if cur and raw - cur[1] <= gap:  # the items themselves under --gap apart, not their lead-in minutes
+                cur = [cur[0], max(cur[1], b), cur[2] + 1, cur[3] + ([t] if t and t not in cur[3] else [])]
+            else:
+                if cur:
+                    out.append((client, cur[0], cur[1], cur[2], ", ".join(cur[3])[:60], kind))
+                cur = [a, b, 1, [t] if t else []]
+        if cur:
+            out.append((client, cur[0], cur[1], cur[2], ", ".join(cur[3])[:60], kind))
     return out
 
 
@@ -371,6 +418,8 @@ def main(argv=None):
     ap.add_argument("--projects-dir", default=DEFAULT_PROJECTS)
     ap.add_argument("--clients", default=DEFAULT_MAP, help="path to clients.json")
     ap.add_argument("--meetings", help="JSON list of calendar meetings to union in")
+    ap.add_argument("--activity", help="JSON list of Slack messages and emails she sent and pages she had open "
+                                       "(see activity_stretches); with --spans, drawn as blocks she ticks in, never counted here")
     ap.add_argument("--require-typed", action="store_true",
                     help="the default since 1.10.0 (kept so older commands still run): a stretch "
                          "counts only if it holds a message she typed, so agent runs nobody "
@@ -417,7 +466,7 @@ def main(argv=None):
             "by_client": {n: {str(d): round(h, 2) for d, h in sorted(pd.items())}
                           for n, pd in sorted(result.items())},
             "wall_clock": {str(d): round(h, 2) for d, h in sorted(wall.items())},
-            **({"spans": span_rows(args.projects_dir, clients, args.gap, lo, hi, args.meetings, args.include_unattended)}
+            **({"spans": span_rows(args.projects_dir, clients, args.gap, lo, hi, args.meetings, args.include_unattended, args.activity)}
                if args.spans else {}),
             "caveat": "Proxy for a timesheet, not a measurement of the working day. "
                       "See 'Timesheet hours' in the morning-fairy skill.",

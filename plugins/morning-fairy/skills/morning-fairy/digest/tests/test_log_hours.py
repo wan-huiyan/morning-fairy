@@ -21,6 +21,8 @@ from test_hours import FILL, Config  # noqa: E402  (also points the helper at a 
 import build_digest as bd  # noqa: E402
 import serve  # noqa: E402
 
+bd.WORK_ITEMS_FILE = Path(__file__).resolve().parent / "no-such-clients.json"  # your own list stays out; WorkItems sets one
+
 TODAY = date.today()
 DAY = (TODAY - timedelta(days=1)).isoformat()
 
@@ -236,3 +238,48 @@ class Model(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkItems(unittest.TestCase):
+    """The work-item dropdown: the page sends a key; project and billable come from clients.json "work_items"."""
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        f = self.tmp / "clients.json"
+        f.write_text(json.dumps({"work_items": [
+            {"key": "ACME-1", "project": "Acme", "billable": True, "label": "Acme"},
+            {"key": "ADM-3", "project": "Admin", "billable": False, "label": "Learning"}]}))
+        self.old, bd.WORK_ITEMS_FILE = bd.WORK_ITEMS_FILE, f
+
+    def tearDown(self):
+        bd.WORK_ITEMS_FILE = self.old
+        shutil.rmtree(self.tmp)
+
+    def test_a_listed_key_moves_the_row_and_takes_project_and_billable_from_the_list(self):
+        (e, m, _), = bd.log_rows(content(), DAY, [{"i": 0, "minutes": 60, "key": "ADM-3"}])
+        self.assertEqual((e["key"], e["project"], e["billable"], m), ("ADM-3", "Admin", False, 60))
+
+    def test_a_key_not_on_the_list_is_refused(self):
+        for k in ("EVIL-1", "", 7, None):
+            with self.assertRaises(KeyError):
+                bd.log_rows(content(), DAY, [{"i": 0, "minutes": 60, "key": k}])
+
+    def test_the_card_draws_a_dropdown_with_the_rows_own_item_selected(self):
+        html = bd.render_approve(bd._clean_hours(hours()))
+        self.assertIn('value="ACME-1" data-bill="1" data-project="Acme" selected', html)
+        self.assertIn('<option value="" selected>ADM-8</option>', html)
+
+    def test_serve_accepts_a_key(self):
+        self.assertIsNotNone(serve.log_request({"brief": TODAY.isoformat(), "day": DAY, "rows": [{"i": 0, "minutes": 60, "key": "ADM-3"}]}, TODAY))
+
+    def test_without_a_list_the_row_shows_its_key_as_before(self):
+        bd.WORK_ITEMS_FILE = self.tmp / "missing.json"
+        self.assertIn("ACME-1 · billable", bd.render_approve(bd._clean_hours(hours())))
+
+
+class ActivityBlocks(unittest.TestCase):
+    def test_a_slack_block_is_drawn_left_out_with_its_own_tip(self):
+        h = hours()
+        h["days"][0]["spans"] = [{"row": 0, "kind": "slack", "start": "11:00", "end": "11:20", "title": "#acme", "items": 3, "counted": False}]
+        html = bd.render_approve(bd._clean_hours(h))
+        self.assertIn("Slack: #acme, 11:00–11:20, 20m. 3 messages you sent matched to Acme", html)
+        self.assertIn('tquiet" data-a="660"', html)
