@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.26.0
+version: 1.27.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -327,16 +327,19 @@ only cuts the quiet stretches below. `--spans` adds a `spans` key: every stretch
 every meeting, and every quiet stretch, which the Approve and log card draws.
 
 **Slack, email and browser.** Add `--activity <file>` with what you SENT in the same window, one JSON list of
-`{"client", "kind", "at", "title"}`: every Slack message you sent (`from:` yourself, kind `slack`, title the channel
-name only, never the text) and every email you sent (`in:sent`, kind `email`, title the subject), plus the output of
+`{"client", "kind", "at", "title"}`: every Slack message you sent (`from:` yourself, kind `slack`, title the conversation's name
+exactly as Slack search shows it, such as "#acme-data" or "Group DM with You, Alex Example", never the text; for a
+conversation in clients.json `read_each_message`, read each message and set its `key` by the `rule`, only a key from
+`work_items`, so the time splits by topic) and every email you sent (`in:sent`, kind `email`, title the subject), plus the output of
 `python3 -I <skill>/digest/browser_activity.py --start <window start> --end <yesterday>` (Chrome pages matched to a
 client by `sites` in clients.json; it needs Full Disk Access for the app that runs it, and prints `[]` without it).
 Received messages are not activity, except emails you opened in Gmail: `browser_activity.py` reads each
 one's subject from the Gmail tab title and prints it as kind `gmail` (only when it matches a client or a
 work item; folder pages and other emails are dropped). It reads only this Mac's own visits, not ones
 synced from your phone. The measure gives every item a `key` by matching its subject, channel or page
-title against `subjects` in clients.json `work_items` (the longest match wins), or the client's `default`
-item. `--activity` may be given more than once; one bad item is skipped with a note, never the whole run. Set `client` from the channel, recipients and subject against clients.json, or
+title against clients.json `work_items`: a Slack conversation named in an item's `channels` first (a DM by
+exactly its people), then the longest of the items' `subjects`, then the client's `default` item. A `key` you set
+from a message's content wins when it is on the list. `--activity` may be given more than once; one bad item is skipped with a note, never the whole run. Set `client` from the channel, recipients and subject against clients.json, or
 "unattributed" when unsure. Each item becomes a few minutes before it (a page visit, its own length, at most 30
 minutes); items under `--gap` apart join. They come out in `--spans` as kind `slack`, `email` or `browser`, left out,
 and never change the totals: treat them like quiet stretches, give each the `row` of its client, never add them to

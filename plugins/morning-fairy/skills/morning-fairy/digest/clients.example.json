@@ -46,7 +46,7 @@
     "folder": "~/Documents/admin"
   },
   "_comment_sites": "`sites` (optional): case-insensitive pieces of a page's address or title that tie a Chrome visit to that client (browser_activity.py). A visit matching no client is dropped and never printed.",
-  "_comment_work_items": "`work_items` (optional): the work items a row on the Approve and log card may be switched to with its dropdown. The page sends only the key; the project and billable flag always come from this list. `client`, `subjects` and `default` (optional) put Slack, email, Gmail and browser activity on an item: the longest of an item's `subjects` found in a subject, channel or page title wins; with none, the client's `default` item.",
+  "_comment_work_items": "`work_items` (optional): the work items a row on the Approve and log card may be switched to with its dropdown. The page sends only the key; the project and billable flag always come from this list. `client`, `subjects` and `default` (optional) put Slack, email, Gmail and browser activity on an item: the longest of an item's `subjects` found in a subject, channel or page title wins; with none, the client's `default` item. `channels` (optional): Slack conversations whose messages go to this item, as \"#channel-name\" or \"dm: Name, Name\" for a DM or group DM with exactly those people (plus you); a channel match wins over subjects, and a DM's name is never read as a subject. `read_each_message` (optional): conversations where the run reads each message you sent and picks its work item by the `rule`, so the time splits by topic.",
   "work_items": [
     {
       "key": "ACME-10",
@@ -57,6 +57,10 @@
       "default": true,
       "subjects": [
         "acme"
+      ],
+      "channels": [
+        "#acme-data",
+        "dm: Alex Example, Sam Example"
       ]
     },
     {
@@ -79,7 +83,16 @@
       "subjects": [
         "standup",
         "weekly planning"
+      ],
+      "channels": [
+        "dm: Sam Example"
       ]
+    }
+  ],
+  "read_each_message": [
+    {
+      "channel": "dm: Sam Example",
+      "rule": "About Acme: ACME-10. Otherwise: INT-8. Split by message."
     }
   ]
 }
