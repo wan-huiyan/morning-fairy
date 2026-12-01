@@ -236,10 +236,6 @@ class Model(unittest.TestCase):
         self.assertNotIn("--model", fill)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class WorkItems(unittest.TestCase):
     """The work-item dropdown: the page sends a key; project and billable come from clients.json "work_items"."""
     def setUp(self):
@@ -266,7 +262,7 @@ class WorkItems(unittest.TestCase):
     def test_the_card_draws_a_dropdown_with_the_rows_own_item_selected(self):
         html = bd.render_approve(bd._clean_hours(hours()))
         self.assertIn('value="ACME-1" data-bill="1" data-project="Acme" selected', html)
-        self.assertIn('<option value="" selected>ADM-8</option>', html)
+        self.assertIn('<option value="" selected data-bill="0" data-project="Admin">ADM-8</option>', html)
 
     def test_serve_accepts_a_key(self):
         self.assertIsNotNone(serve.log_request({"brief": TODAY.isoformat(), "day": DAY, "rows": [{"i": 0, "minutes": 60, "key": "ADM-3"}]}, TODAY))
@@ -283,3 +279,7 @@ class ActivityBlocks(unittest.TestCase):
         html = bd.render_approve(bd._clean_hours(h))
         self.assertIn("Slack: #acme, 11:00–11:20, 20m. 3 messages you sent matched to Acme", html)
         self.assertIn('tquiet" data-a="660"', html)
+
+
+if __name__ == "__main__":
+    unittest.main()

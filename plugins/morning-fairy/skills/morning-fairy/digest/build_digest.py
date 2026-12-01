@@ -1359,8 +1359,9 @@ def _day_spans(dd):
 
 # Slack, email and browser activity (measure_session_hours.py --activity): each block is an estimate of the time around
 # what you sent or the pages you had open, so like a quiet stretch it starts left out.
-ACTIVITY_KINDS = ("slack", "email", "browser")
+ACTIVITY_KINDS = ("slack", "email", "gmail", "browser")
 ACTIVITY_WORDS = {"slack": ("Slack", "message", "you sent"), "email": ("Email", "email", "you sent"),
+                  "gmail": ("Reading email", "email", "you opened"),
                   "browser": ("Browser", "page visit", "")}
 
 # The work items a row may be switched to: "work_items" in your clients.json (~/.morning-fairy). The page sends only a
@@ -1383,7 +1384,8 @@ def _key_bill(e):
     items, key = work_items(), e.get("key")
     if not items:
         return f'{esc(key or "no work item")} · {"billable" if e.get("billable") else "non-billable"}'
-    opts = "" if key in items else f'<option value="" selected>{esc(key or "no work item")}</option>'
+    opts = "" if key in items else (f'<option value="" selected data-bill="{1 if e.get("billable") else 0}" '
+                                    f'data-project="{esc(e.get("project") or "")}">{esc(key or "no work item")}</option>')
     for k, w in items.items():
         opts += (f'<option value="{esc(k)}" data-bill="{1 if w["billable"] else 0}" data-project="{esc(w["project"])}"'
                  f'{" selected" if k == key else ""}>{esc(w.get("label") or w["project"])} · {esc(k)} · '
@@ -1401,7 +1403,7 @@ def _span_tip(e, a, b, kind, sp):
         name, unit, verb = ACTIVITY_WORDS[kind]
         n = sp.get("items") if isinstance(sp.get("items"), int) else 0
         base = (f'{name}{": " + title if title else ""}, {when}. {n} {unit}{"s" if n != 1 else ""}{" " + verb if verb else ""}'
-                f' matched to {e["project"]}; the time around them is an estimate.')
+                f' matched to {e["project"]}{" (" + str(sp["key"]) + ")" if sp.get("key") else ""}; the time around them is an estimate.')
     elif kind == "quiet":
         n = sp.get("words") if isinstance(sp.get("words"), int) else 0
         base = (f'Quiet in the {e["project"]} session{" “" + title + "”" if title else ""}, {when}: no messages, then you '
@@ -2055,11 +2057,11 @@ JS_HOURS = r"""
   box.addEventListener('change', function(ev){  // the work-item dropdown (clients.json work_items): billable follows the item
     var p = ev.target.closest && ev.target.closest('.happ-pick'); if (!p) return;
     var li = p.closest('.happ-row'), o = p.options[p.selectedIndex], on = o && o.getAttribute('data-bill') === '1';
-    if (!o || !o.value) return;
+    if (!o) return;  // the row's own item (value "") carries its project and billable too, so switching back restores them
     li.setAttribute('data-bill', on ? '1' : '0');
     var nm = li.querySelector('.happ-what b'); if (nm) nm.textContent = o.getAttribute('data-project');
     [].slice.call(li.querySelectorAll('.tblk')).forEach(function(x){ x.classList.toggle('nb', !on); });
-    sum();
+    li.querySelector('.happ-on').dispatchEvent(new Event('change', {bubbles: true})); sum();  // redraws the billable tiles
   });
   chips.forEach(function(c){ c.addEventListener('click', function(){
     day = c.getAttribute('data-day'); st.textContent = '';

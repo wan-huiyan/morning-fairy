@@ -1,5 +1,14 @@
 # Changelog
 
+- **1.26.0** (2026-12-01): email reading time, by work item. `browser_activity.py` now reads the subject of each email
+  you opened in Gmail from the tab title (kind `gmail`; folder pages and emails that match no project are dropped),
+  and every Slack, email, Gmail and browser item goes to a work item by its subject, channel or title: add `client`,
+  `subjects` and `default` to clients.json `work_items`. Fixes from a review of 1.25.0: Chrome visits synced from
+  your phone or other devices are no longer counted as time at this Mac; one malformed activity item or file is
+  skipped with a note instead of stopping the whole measure; `--activity` can be given more than once; the
+  billable and non-billable totals redraw as soon as a row's work item changes, and switching back to the row's own
+  item restores it; the new tests also run when a test file is run on its own; README and SKILL.md describe the
+  activity blocks and the dropdown.
 - **1.25.0** (2026-12-01): two additions to timesheet hours. Slack messages and emails you sent and Chrome pages you
   had open now show on the Approve and log timeline (`measure_session_hours.py --activity`, and a new
   `browser_activity.py` that keeps only pages matching a client's `sites` and prints just the site's host). They start

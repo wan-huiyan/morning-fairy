@@ -46,25 +46,40 @@
     "folder": "~/Documents/admin"
   },
   "_comment_sites": "`sites` (optional): case-insensitive pieces of a page's address or title that tie a Chrome visit to that client (browser_activity.py). A visit matching no client is dropped and never printed.",
-  "_comment_work_items": "`work_items` (optional): the work items a row on the Approve and log card may be switched to with its dropdown. The page sends only the key; the project and billable flag always come from this list.",
+  "_comment_work_items": "`work_items` (optional): the work items a row on the Approve and log card may be switched to with its dropdown. The page sends only the key; the project and billable flag always come from this list. `client`, `subjects` and `default` (optional) put Slack, email, Gmail and browser activity on an item: the longest of an item's `subjects` found in a subject, channel or page title wins; with none, the client's `default` item.",
   "work_items": [
     {
       "key": "ACME-10",
       "project": "Acme",
       "billable": true,
-      "label": "Acme, billable"
+      "label": "Acme, billable",
+      "client": "acme",
+      "default": true,
+      "subjects": [
+        "acme"
+      ]
     },
     {
       "key": "ACME-1",
       "project": "Acme",
       "billable": false,
-      "label": "Acme, non-billable"
+      "label": "Acme, non-billable",
+      "client": "acme",
+      "subjects": [
+        "acme events",
+        "catch-up"
+      ]
     },
     {
       "key": "INT-8",
       "project": "Internal",
       "billable": false,
-      "label": "Internal meetings"
+      "label": "Internal meetings",
+      "client": "internal",
+      "subjects": [
+        "standup",
+        "weekly planning"
+      ]
     }
   ]
 }

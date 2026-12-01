@@ -287,7 +287,7 @@ def log_request(r, today=None):
 
 def log_prompt(brief, day, rows, cfg):
     """The logging session's prompt for the rows the brief of `brief` proposes for `day` (build_digest.log_rows checks
-    them: work item, project and billable come from the brief, never from the page). One line, as Terminal types it."""
+    them: work item, project and billable come from the brief, or from clients.json work_items for a picked key). One line, as Terminal types it."""
     content = DIGEST / "runs" / f"content-{brief.isoformat()}.json"
     if not content.is_file():
         raise FileNotFoundError(content)
