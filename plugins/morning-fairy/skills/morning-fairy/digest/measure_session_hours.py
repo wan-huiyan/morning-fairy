@@ -370,13 +370,13 @@ def activity_stretches(activity_path, gap_minutes):
         at = dt.datetime.fromisoformat(x["at"]).astimezone()
         end = dt.datetime.fromisoformat(x["end"]).astimezone() if x.get("end") else at
         a = min(at, end) - dt.timedelta(minutes=ACTIVITY_LEAD[kind])
-        groups.setdefault((x.get("client") or "unattributed", kind), []).append((a, max(at, end), str(x.get("title") or "")[:60]))
+        groups.setdefault((x.get("client") or "unattributed", kind), []).append((min(at, end), a, max(at, end), str(x.get("title") or "")[:60]))
     out = []
     for (client, kind), ivs in groups.items():
         ivs.sort()
         cur = None
-        for a, b, t in ivs:
-            if cur and a - cur[1] <= gap:
+        for raw, a, b, t in ivs:
+            if cur and raw - cur[1] <= gap:  # the items themselves under --gap apart, not their lead-in minutes
                 cur = [cur[0], max(cur[1], b), cur[2] + 1, cur[3] + ([t] if t and t not in cur[3] else [])]
             else:
                 if cur:

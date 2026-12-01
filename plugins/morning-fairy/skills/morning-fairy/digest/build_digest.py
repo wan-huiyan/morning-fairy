@@ -1499,7 +1499,7 @@ def render_approve(h, slot=None):
 
 def log_rows(content, day, rows):
     """The rows a /log-hours request may log: [(entry, minutes, description)] for `day` in this brief's Hours chapter.
-    Work item, project and billable always come from the brief, never from the request. Raises KeyError for a day or row
+    Work item, project and billable always come from the brief, never from the request (a "key" picks another item from clients.json work_items, which then supplies them). Raises KeyError for a day or row
     the brief does not propose, ValueError for minutes or a description out of bounds."""
     ch = next((c for c in content.get("chapters") or [] if isinstance(c, dict) and isinstance(c.get("hours"), dict)), None)
     if ch is None:
