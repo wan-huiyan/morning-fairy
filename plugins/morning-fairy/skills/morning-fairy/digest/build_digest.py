@@ -1811,6 +1811,17 @@ CSS_HOURS = r"""
   .hday{grid-template-columns:3.6em 1fr 6.8em;gap:4px 10px}
 }
 @media (forced-colors: active){.hseg,.hkey{forced-color-adjust:none;border:1px solid CanvasText}}
+/* The open list is drawn by the page, not the OS, so it takes the world's colours (Chrome 135+; others keep the plain list). */
+@supports (appearance:base-select){
+.happ-pick,.happ-pick::picker(select){appearance:base-select}
+.happ-pick{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;cursor:pointer}
+.happ-pick::picker-icon{color:var(--accent);transition:rotate .2s}.happ-pick:open::picker-icon{rotate:180deg}
+.happ-pick::picker(select){margin-top:4px;padding:4px;border:1.5px solid var(--accent);border-radius:12px;background:var(--card-solid);color:var(--ink);box-shadow:0 10px 28px color-mix(in srgb,var(--ink) 22%,transparent);max-height:min(60vh,22em)}
+.happ-pick option{padding:6px 10px;border-radius:8px;font:inherit;font-size:12.5px;gap:6px}
+.happ-pick option:hover,.happ-pick option:focus-visible{background:color-mix(in srgb,var(--accent) 16%,var(--card-solid));outline:none}
+.happ-pick option:checked{background:var(--accent);color:var(--card-solid);font-weight:650}
+@media (prefers-reduced-motion:reduce){.happ-pick::picker-icon{transition:none}}
+}
 """
 
 

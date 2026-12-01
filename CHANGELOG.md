@@ -1,5 +1,8 @@
 # Changelog
 
+- **1.28.1** (2026-12-01): the work-item dropdown's open list now takes the world's colours, light and dark, instead
+  of the grey system menu: rounded card, accent border, the chosen item filled with the accent, and an arrow that
+  turns when open (CSS `appearance: base-select`, Chrome 135 and later; other browsers keep the plain list).
 - **1.28.0** (2026-12-01): new Slack chats are found for you. `measure_session_hours.py --unmatched-slack` lists the
   Slack conversations you wrote in that no work item covers yet and that you have not marked "not work"
   (`slack_ignored` in clients.json), busiest first. Each morning the run looks at the top 3, proposes a work item or
