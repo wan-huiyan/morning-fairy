@@ -1,5 +1,9 @@
 # Changelog
 
+- **1.28.0** (2026-12-01): new Slack chats are found for you. `measure_session_hours.py --unmatched-slack` lists the
+  Slack conversations you wrote in that no work item covers yet and that you have not marked "not work"
+  (`slack_ignored` in clients.json), busiest first. Each morning the run looks at the top 3, proposes a work item or
+  "not work", and asks you to confirm in Needs attention; it never edits clients.json itself.
 - **1.27.0** (2026-12-01): Slack conversations as work-item keywords. A work item's `channels` in clients.json names
   the Slack channels and DMs whose messages go to it: "#channel-name", or "dm: Name, Name" for a DM or group DM with
   exactly those people, so a group of two never matches a bigger group that contains them. A channel match wins over

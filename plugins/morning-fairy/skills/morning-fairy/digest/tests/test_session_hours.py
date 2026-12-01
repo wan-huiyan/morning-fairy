@@ -421,5 +421,33 @@ class Conversations(unittest.TestCase):
         self.assertEqual(sorted((r["key"], r["client"], r["items"]) for r in rows), [("A-10", "acme", 1), ("INT-8", "internal", 2)])
 
 
+class UnmatchedSlack(unittest.TestCase):
+    def run_main(self, cfg, items):
+        with tempfile.TemporaryDirectory() as tmp:
+            c, a = os.path.join(tmp, "clients.json"), os.path.join(tmp, "a.json")
+            with open(c, "w") as fh:
+                json.dump(cfg, fh)
+            with open(a, "w") as fh:
+                json.dump(items, fh)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                m.main(["--start", "2026-11-12", "--clients", c, "--activity", a, "--unmatched-slack"])
+        return json.loads(buf.getvalue())
+
+    def test_lists_new_chats_only_busiest_first(self):
+        out = self.run_main({"clients": [], "slack_ignored": ["dm: Friend F"], "work_items": CONV_ITEMS,
+                             "read_each_message": [{"channel": "dm: Mixed M", "rule": "x"}]}, [
+            {"kind": "slack", "at": "2026-11-12T10:00:00+00:00", "title": "Group DM with You Me, Alex E, Sam E"},
+            {"kind": "slack", "at": "2026-11-12T10:05:00+00:00", "title": "Group DM with You Me, Nina P, Raj K"},
+            {"kind": "slack", "at": "2026-11-12T09:00:00+00:00", "title": "Group DM with You Me, Raj K, Nina P"},
+            {"kind": "slack", "at": "2026-11-12T11:00:00+00:00", "title": "DM with You Me, Friend F"},
+            {"kind": "slack", "at": "2026-11-12T11:30:00+00:00", "title": "DM with You Me, Mixed M"},
+            {"kind": "email", "at": "2026-11-12T11:00:00+00:00", "title": "New project kickoff"},
+            {"kind": "slack", "at": "2026-11-12T12:00:00+00:00", "title": "#new-client-x"}])
+        self.assertEqual([(r["title"], r["messages"]) for r in out],
+                         [("Group DM with You Me, Nina P, Raj K", 2), ("#new-client-x", 1)])
+        self.assertTrue(out[0]["first"].startswith("2026-11-12T09") and out[0]["last"].startswith("2026-11-12T10"))
+
+
 if __name__ == "__main__":
     unittest.main()

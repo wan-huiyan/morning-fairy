@@ -469,6 +469,34 @@ def activity_stretches(activity_path, gap_minutes, work_items=None):
     return out
 
 
+def unmatched_slack(activity_paths, work_items, ignored=()):
+    """Slack conversations in the activity file(s) that no work item's `channels` names and that are not in `ignored`
+    (clients.json "slack_ignored", the chats you said are not work): [{"title", "messages", "first", "last"}], busiest
+    first. The morning run looks at each and asks you which work item it is."""
+    raw = []
+    for path in ([activity_paths] if isinstance(activity_paths, str) else activity_paths or []):
+        try:
+            with open(path) as fh:
+                got = json.load(fh)
+            raw += got if isinstance(got, list) else []
+        except (OSError, ValueError):
+            continue
+    named = [c for w in work_items or [] for c in w.get("channels") or [] if isinstance(c, str)]
+    skip = [c for c in ignored or [] if isinstance(c, str)]
+    out = {}
+    for x in raw:
+        if not isinstance(x, dict) or x.get("kind") != "slack" or not x.get("title"):
+            continue
+        t = str(x["title"])
+        if any(same_conversation(t, c) for c in named + skip):
+            continue
+        r = out.setdefault(conversation(t), {"title": t, "messages": 0, "first": str(x.get("at") or ""), "last": ""})
+        r["messages"] += 1
+        at = str(x.get("at") or "")
+        r["first"], r["last"] = min(r["first"] or at, at), max(r["last"], at)
+    return sorted(out.values(), key=lambda r: -r["messages"])
+
+
 def add_meetings(by_client, meetings_path):
     with open(meetings_path) as fh:
         for m in json.load(fh):
@@ -511,10 +539,24 @@ def main(argv=None):
                     help="also count stretches with no message she typed (the count before "
                          "1.10.0); use it to see how much a day leans on agents running alone.")
     ap.add_argument("--json", action="store_true", dest="as_json")
+    ap.add_argument("--unmatched-slack", action="store_true",
+                    help="with --activity: print only the Slack conversations no work item's `channels` names and "
+                         "clients.json `slack_ignored` does not skip, as JSON, and stop")
     ap.add_argument("--spans", action="store_true",
                     help="with --json, also list every stretch per day (times, client, how many messages she typed, "
                          "whether it counts, the session's name) and each meeting: the brief's Hours timeline draws them")
     args = ap.parse_args(argv)
+    if args.unmatched_slack:
+        try:
+            with open(args.clients) as fh:
+                cfg = json.load(fh)
+            ignored = list(cfg.get("slack_ignored") or []) + [r.get("channel") for r in cfg.get("read_each_message") or []
+                                                              if isinstance(r, dict)]  # those are settled too
+        except (OSError, ValueError, AttributeError):
+            ignored = []
+        json.dump(unmatched_slack(args.activity, load_work_items(args.clients), ignored), sys.stdout, indent=1)
+        print()
+        return 0
 
     lo = dt.date.fromisoformat(args.start)
     hi = dt.date.fromisoformat(args.end) if args.end else lo
