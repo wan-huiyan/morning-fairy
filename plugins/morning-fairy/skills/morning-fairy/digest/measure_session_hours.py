@@ -367,13 +367,38 @@ def load_work_items(path):
     return [w for w in raw if isinstance(w, dict) and isinstance(w.get("key"), str) and w["key"]]
 
 
+def conversation(name):
+    """A Slack conversation name made comparable: "#emea-data" -> "emea-data"; "Group DM with A, B, C" or "dm: A, B" ->
+    the set of people in it, lower case. Anything else, lower case as it is."""
+    t = " ".join(str(name or "").lower().split())
+    for lead in ("group dm with ", "dm with ", "group dm: ", "dm: "):
+        if t.startswith(lead):
+            return frozenset(p.strip() for p in t[len(lead):].split(",") if p.strip())
+    return t.lstrip("#")
+
+
+def same_conversation(title, channel):
+    """True when a Slack item's conversation is this work item's channel. People sets match when the title holds exactly
+    the channel's people, or those plus one more (you: Slack lists you in your own DMs), so a group of two people
+    never matches a bigger group that contains them."""
+    a, b = conversation(title), conversation(channel)
+    if isinstance(a, frozenset) and isinstance(b, frozenset):
+        return bool(b) and b <= a and len(a - b) <= 1
+    return a == b and bool(a)
+
+
 def match_work_item(text, client, work_items):
     """(client, key) for an activity item from its subject, channel or page title (1 Dec 2026). The longest of every
     work item's "subjects" found in the text wins, so "acme events" beats "acme"; a work item with a "client" then
     also names the client when the item had none. With no subject match, the client's "default" work item. (client, None)
     when nothing fits: the brief then places it by client alone, or leaves it out."""
+    for w in work_items or []:  # a conversation named on a work item ("channels") wins over everything below
+        if any(isinstance(c, str) and same_conversation(text, c) for c in w.get("channels") or []):
+            return (client if client not in (None, "", "unattributed") else w.get("client") or client), w["key"]
     low = (text or "").lower()
     best = None
+    if isinstance(conversation(text), frozenset):
+        work_items = [w for w in work_items or [] if w.get("default")]  # a DM's title is people's names, not a subject
     for w in work_items or []:
         if client not in (None, "", "unattributed") and w.get("client") not in (None, client):
             continue
@@ -418,6 +443,11 @@ def activity_stretches(activity_path, gap_minutes, work_items=None):
             continue
         a = min(at, end) - dt.timedelta(minutes=ACTIVITY_LEAD[kind])
         client, key = x.get("client") or "unattributed", x.get("key") if isinstance(x.get("key"), str) else None
+        named = {w["key"]: w for w in work_items or []}
+        if key and work_items and key not in named:
+            key = None  # a key the run picked from a message's content must be one on the list
+        if key and client == "unattributed" and named.get(key, {}).get("client"):
+            client = named[key]["client"]
         if not key:
             client, key = match_work_item(x.get("title"), client, work_items)
         groups.setdefault((client or "unattributed", kind, key), []).append((min(at, end), a, max(at, end), str(x.get("title") or "")[:60]))

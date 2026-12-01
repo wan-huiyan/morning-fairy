@@ -392,5 +392,34 @@ class WorkItemMatch(unittest.TestCase):
         self.assertIn("broken.json", err.getvalue())
 
 
+CONV_ITEMS = [
+    {"key": "A-10", "client": "acme", "default": True, "subjects": ["acme"], "channels": ["dm: Alex E, Sam E"]},
+    {"key": "Z-5", "client": "zephyr", "channels": ["dm: Alex E, Sam E, Omar E"]},
+    {"key": "INT-8", "client": "internal", "subjects": ["sam"], "channels": ["dm: Sam E", "#team-data"]},
+]
+
+
+class Conversations(unittest.TestCase):
+    def test_conversations_match_exactly_by_people_and_channel_name(self):
+        f = lambda t: m.match_work_item(t, None, CONV_ITEMS)
+        self.assertEqual(f("Group DM with You Me, Alex E, Sam E"), ("acme", "A-10"))
+        self.assertEqual(f("Group DM with You Me, Alex E, Sam E, Omar E"), ("zephyr", "Z-5"))
+        self.assertEqual(f("DM with You Me, Sam E"), ("internal", "INT-8"))
+        self.assertEqual(f("#team-data"), ("internal", "INT-8"))
+        self.assertEqual(f("Group DM with You Me, Sam E, Someone Else"), (None, None))
+
+    def test_a_key_from_the_messages_content_wins_only_when_listed(self):
+        iso = lambda mi: dt.datetime(2026, 11, 12, 10, mi, tzinfo=TZ).isoformat()
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "a.json")
+            with open(p, "w") as fh:
+                json.dump([{"client": "unattributed", "kind": "slack", "at": iso(0), "title": "DM with You Me, Sam E", "key": "A-10"},
+                           {"client": "unattributed", "kind": "slack", "at": iso(1), "title": "DM with You Me, Sam E"},
+                           {"client": "unattributed", "kind": "slack", "at": iso(2), "title": "DM with You Me, Sam E", "key": "EVIL-1"}], fh)
+            rows = m.span_rows(os.path.join(tmp, "none"), [], 15, dt.date(2026, 11, 12), dt.date(2026, 11, 12),
+                               activity_path=p, work_items=CONV_ITEMS)["2026-11-12"]
+        self.assertEqual(sorted((r["key"], r["client"], r["items"]) for r in rows), [("A-10", "acme", 1), ("INT-8", "internal", 2)])
+
+
 if __name__ == "__main__":
     unittest.main()

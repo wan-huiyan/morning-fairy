@@ -1,5 +1,11 @@
 # Changelog
 
+- **1.27.0** (2026-12-01): Slack conversations as work-item keywords. A work item's `channels` in clients.json names
+  the Slack channels and DMs whose messages go to it: "#channel-name", or "dm: Name, Name" for a DM or group DM with
+  exactly those people, so a group of two never matches a bigger group that contains them. A channel match wins over
+  subjects, and a DM's name is never read as a subject. For conversations listed in `read_each_message`, the run reads
+  each message you sent and picks its work item by a rule you write, so a mixed DM's time splits by topic; a key it
+  picks must be on your list. An item given a key now also takes that work item's client.
 - **1.26.0** (2026-12-01): email reading time, by work item. `browser_activity.py` now reads the subject of each email
   you opened in Gmail from the tab title (kind `gmail`; folder pages and emails that match no project are dropped),
   and every Slack, email, Gmail and browser item goes to a work item by its subject, channel or title: add `client`,
