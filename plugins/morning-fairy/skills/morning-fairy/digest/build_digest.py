@@ -1351,10 +1351,44 @@ def _day_spans(dd):
             continue
         if a is None or b is None or b <= a:
             continue
-        kind = (sp.get("kind") if sp.get("kind") in ("meeting", "quiet") else
+        kind = (sp.get("kind") if sp.get("kind") in ("meeting", "quiet") + ACTIVITY_KINDS else
                 "typed" if sp.get("counted", True) else "alone")
         out.append((i, a, b, kind, sp))
     return out
+
+
+# Slack, email and browser activity (measure_session_hours.py --activity): each block is an estimate of the time around
+# what you sent or the pages you had open, so like a quiet stretch it starts left out.
+ACTIVITY_KINDS = ("slack", "email", "browser")
+ACTIVITY_WORDS = {"slack": ("Slack", "message", "you sent"), "email": ("Email", "email", "you sent"),
+                  "browser": ("Browser", "page visit", "")}
+
+# The work items a row may be switched to: "work_items" in your clients.json (~/.morning-fairy). The page sends only a
+# key; log_rows takes the project and billable from this list, never from the page. With no list, no dropdown.
+WORK_ITEMS_FILE = Path(os.environ.get("MORNING_FAIRY_HOME") or os.path.expanduser("~/.morning-fairy")) / "clients.json"
+
+
+def work_items():
+    """{key: {"key", "project", "billable", "label"}} from clients.json, {} when it has none or cannot be read."""
+    try:
+        raw = json.loads(WORK_ITEMS_FILE.read_text(encoding="utf-8")).get("work_items") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {w["key"]: w for w in raw if isinstance(w, dict) and isinstance(w.get("key"), str) and w["key"]
+            and isinstance(w.get("project"), str) and isinstance(w.get("billable"), bool)}
+
+
+def _key_bill(e):
+    """The '<key> · billable' line of a row, or with a work-item list a dropdown of every item, the row's own selected."""
+    items, key = work_items(), e.get("key")
+    if not items:
+        return f'{esc(key or "no work item")} · {"billable" if e.get("billable") else "non-billable"}'
+    opts = "" if key in items else f'<option value="" selected>{esc(key or "no work item")}</option>'
+    for k, w in items.items():
+        opts += (f'<option value="{esc(k)}" data-bill="{1 if w["billable"] else 0}" data-project="{esc(w["project"])}"'
+                 f'{" selected" if k == key else ""}>{esc(w.get("label") or w["project"])} · {esc(k)} · '
+                 f'{"billable" if w["billable"] else "non-billable"}</option>')
+    return f'<select class="happ-pick" aria-label="Work item for {esc(e.get("project") or "this row")}">{opts}</select>'
 
 
 def _span_tip(e, a, b, kind, sp):
@@ -1363,6 +1397,11 @@ def _span_tip(e, a, b, kind, sp):
     title = title if len(title) <= 61 else title[:60].rstrip() + "…"
     if kind == "meeting":
         base = f'{"“" + title + "”" if title else "Meeting"} on the calendar, {when}.'
+    elif kind in ACTIVITY_KINDS:
+        name, unit, verb = ACTIVITY_WORDS[kind]
+        n = sp.get("items") if isinstance(sp.get("items"), int) else 0
+        base = (f'{name}{": " + title if title else ""}, {when}. {n} {unit}{"s" if n != 1 else ""}{" " + verb if verb else ""}'
+                f' matched to {e["project"]}; the time around them is an estimate.')
     elif kind == "quiet":
         n = sp.get("words") if isinstance(sp.get("words"), int) else 0
         base = (f'Quiet in the {e["project"]} session{" “" + title + "”" if title else ""}, {when}: no messages, then you '
@@ -1392,7 +1431,7 @@ def _timeline(dd, slot):
                 continue
             on_tip, off_tip = _span_tip(e, a, b, kind, sp)
             on = kind in ("typed", "meeting")
-            blocks.append(f'<button type="button" class="tblk {cls}{" tmeet" if kind == "meeting" else " tquiet" if kind == "quiet" else ""}" data-a="{a}" data-b="{b}"'
+            blocks.append(f'<button type="button" class="tblk {cls}{" tmeet" if kind == "meeting" else " tquiet" if kind == "quiet" or kind in ACTIVITY_KINDS else ""}" data-a="{a}" data-b="{b}"'
                           f'{" data-meet" if kind == "meeting" else ""} aria-pressed="{"true" if on else "false"}" '
                           f'style="left:{_tpos(a):.3f}%;width:{max(_tpos(b) - _tpos(a), .45):.3f}%" '
                           f'data-tip="{esc(on_tip if on else off_tip)}" data-tip-on="{esc(on_tip)}" data-tip-off="{esc(off_tip)}" '
@@ -1402,8 +1441,7 @@ def _timeline(dd, slot):
         lanes.append(
             f'<li class="happ-row tlane" data-bill="{1 if e.get("billable") else 0}" data-prop="{e["minutes"]}">'
             f'<input type="checkbox" class="happ-on" checked data-i="{i}" aria-label="Log {esc(name)}">'
-            f'<span class="happ-what"><b>{esc(e["project"])}</b><small>{esc(e.get("key") or "no work item")} · '
-            f'{"billable" if e.get("billable") else "non-billable"}{_start_label(e)}</small></span>'
+            f'<span class="happ-what"><b>{esc(e["project"])}</b><small>{_key_bill(e)}{_start_label(e)}</small></span>'
             f'<span class="ttrack">{edge}{"".join(blocks)}</span>'
             f'<span class="tsum"><b class="tmin">{_hm(e["minutes"])}</b><label class="tx">+<input type="number" class="happ-x" min="0" '
             f'max="600" step="5" aria-label="Other minutes for {esc(name)}, beyond the blocks">min other</label>'
@@ -1412,7 +1450,7 @@ def _timeline(dd, slot):
     tiles = ('<div class="ttiles"><div><small>Billable</small><b data-t="bill">0</b></div><div><small>Non-billable</small>'
              '<b data-t="non">0</b></div><div><small>Day total</small><b data-t="all">0</b></div></div>')
     keys = ('<p class="tkeys"><span><i class="tk hs1"></i>you typed</span><span><i class="tk hs1 tmeet"></i>calendar meeting</span>'
-            '<span><i class="tk hs1 toffk"></i>agent alone, left out</span><span><i class="tk hs1 tquietk"></i>quiet before your reply, '
+            '<span><i class="tk hs1 toffk"></i>agent alone, left out</span><span><i class="tk hs1 tquietk"></i>quiet before your reply, left out</span><span><i class="tk hs1 tquietk"></i>Slack, email or browser, '
             'left out</span><span><i class="tk tovk"></i>overlap, counted in both</span></p>')
     return (f'{tiles}<div class="tgrid"><span></span><span class="taxis">{axis}</span><span></span></div>'
             f'<ul class="happ-rows tl-rows">{"".join(lanes)}</ul>{keys}')
@@ -1439,8 +1477,7 @@ def render_approve(h, slot=None):
             desc = str(e.get("desc") or e.get("what") or "")[:LOG_DESC_MAX]
             rows.append(
                 f'<li class="happ-row"><input type="checkbox" class="happ-on" checked data-i="{i}" aria-label="Log {esc(name)}">'
-                f'<span class="happ-what"><b>{esc(e["project"])}</b><small>{esc(e.get("key") or "no work item")} · '
-                f'{"billable" if e.get("billable") else "non-billable"}{_start_label(e)}</small></span>'
+                f'<span class="happ-what"><b>{esc(e["project"])}</b><small>{_key_bill(e)}{_start_label(e)}</small></span>'
                 f'<label class="happ-m"><input type="number" class="happ-min" min="5" max="600" step="5" value="{e["minutes"]}" '
                 f'aria-label="Minutes for {esc(name)}"><span>min</span></label>'
                 f'<input type="text" class="happ-desc" maxlength="{LOG_DESC_MAX}" value="{esc(desc)}" aria-label="Tempo description for {esc(name)}"></li>')
@@ -1478,6 +1515,12 @@ def log_rows(content, day, rows):
         e = dd["entries"][i]
         if e.get("minutes", 0) <= 0:
             raise KeyError("row")
+        if "key" in r:  # the work-item dropdown: only a key on the clients.json list; project and billable come from it
+            items = work_items()
+            if not isinstance(r["key"], str) or r["key"] not in items:
+                raise KeyError("key")
+            w = items[r["key"]]
+            e = dict(e, key=w["key"], project=w["project"], billable=w["billable"])
         if not isinstance(m, int) or isinstance(m, bool) or not 5 <= m <= 600 or m % 5:
             raise ValueError("minutes")
         if not isinstance(desc, str) or len(desc) > LOG_DESC_MAX:
@@ -1657,6 +1700,7 @@ CSS_HOURS = r"""
 .happ-row{display:grid;grid-template-columns:auto minmax(9em,1fr) auto;gap:6px 10px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--card-solid);border:1px solid var(--line)}
 .happ-row:has(.happ-on:not(:checked)){opacity:.55}
 .happ-on{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.happ-pick{display:block;box-sizing:border-box;width:100%;min-width:0;font:inherit;font-size:12px;max-width:100%;margin:2px 0;padding:2px 6px;border:1.5px solid var(--accent);border-radius:8px;background:var(--card-solid);color:var(--ink)}.happ-pick:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .happ-what{display:grid;min-width:0}.happ-what b{font-size:14px}.happ-what small{font-size:12px;color:var(--muted)}
 .happ-m{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--muted)}
 .happ-min{width:4.6em;padding:5px 6px;border-radius:8px;border:1px solid var(--line-strong);background:var(--card);color:var(--ink);font:inherit;font-size:14px;text-align:right}
@@ -1997,8 +2041,10 @@ JS_HOURS = r"""
   function cur(){ return box.querySelector('.happ-day[data-day="' + day + '"]'); }
   function rows(){
     return [].slice.call(cur().querySelectorAll('.happ-row')).filter(function(li){ return li.querySelector('.happ-on').checked; }).map(function(li){
-      return {i: +li.querySelector('.happ-on').getAttribute('data-i'), minutes: Math.round(+li.querySelector('.happ-min').value),
-              desc: li.querySelector('.happ-desc').value.trim()};
+      var r = {i: +li.querySelector('.happ-on').getAttribute('data-i'), minutes: Math.round(+li.querySelector('.happ-min').value),
+               desc: li.querySelector('.happ-desc').value.trim()};
+      var pk = li.querySelector('.happ-pick'); if (pk && pk.value) r.key = pk.value;
+      return r;
     }).filter(function(x){ return x.minutes > 0; });  // a lane with every block left out logs nothing
   }
   function sum(){
@@ -2006,6 +2052,15 @@ JS_HOURS = r"""
     go.textContent = r.length ? 'Approve and log ' + r.length + (r.length === 1 ? ' row, ' : ' rows, ') + hm(m) : 'Nothing ticked';
     go.disabled = !r.length;
   }
+  box.addEventListener('change', function(ev){  // the work-item dropdown (clients.json work_items): billable follows the item
+    var p = ev.target.closest && ev.target.closest('.happ-pick'); if (!p) return;
+    var li = p.closest('.happ-row'), o = p.options[p.selectedIndex], on = o && o.getAttribute('data-bill') === '1';
+    if (!o || !o.value) return;
+    li.setAttribute('data-bill', on ? '1' : '0');
+    var nm = li.querySelector('.happ-what b'); if (nm) nm.textContent = o.getAttribute('data-project');
+    [].slice.call(li.querySelectorAll('.tblk')).forEach(function(x){ x.classList.toggle('nb', !on); });
+    sum();
+  });
   chips.forEach(function(c){ c.addEventListener('click', function(){
     day = c.getAttribute('data-day'); st.textContent = '';
     chips.forEach(function(x){ x.setAttribute('aria-pressed', x === c ? 'true' : 'false'); });

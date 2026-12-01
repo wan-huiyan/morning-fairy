@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.24.1
+version: 1.25.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -325,6 +325,17 @@ attended with no session open still counts; the run already fetched the calendar
 out-of-office block as `{"client": "internal", "away": true, "start", "end"}`: it is never counted, and
 only cuts the quiet stretches below. `--spans` adds a `spans` key: every stretch per day, typed or not,
 every meeting, and every quiet stretch, which the Approve and log card draws.
+
+**Slack, email and browser.** Add `--activity <file>` with what you SENT in the same window, one JSON list of
+`{"client", "kind", "at", "title"}`: every Slack message you sent (`from:` yourself, kind `slack`, title the channel
+name only, never the text) and every email you sent (`in:sent`, kind `email`, title the subject), plus the output of
+`python3 -I <skill>/digest/browser_activity.py --start <window start> --end <yesterday>` (Chrome pages matched to a
+client by `sites` in clients.json; it needs Full Disk Access for the app that runs it, and prints `[]` without it).
+Received messages are not activity. Set `client` from the channel, recipients and subject against clients.json, or
+"unattributed" when unsure. Each item becomes a few minutes before it (a page visit, its own length, at most 30
+minutes); items under `--gap` apart join. They come out in `--spans` as kind `slack`, `email` or `browser`, left out,
+and never change the totals: treat them like quiet stretches, give each the `row` of its client, never add them to
+`minutes`, never make a row from them alone.
 
 **Quiet stretches.** The session log only sees time while messages flow. Reading what an agent made,
 or writing your answers in the brief or a deck, leaves a silence and then a reply. `--spans` lists

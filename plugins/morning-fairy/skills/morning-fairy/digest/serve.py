@@ -280,7 +280,7 @@ def log_request(r, today=None):
     brief, day, rows = fill_date(r.get("brief"), today), fill_date(r.get("day"), today), r.get("rows")
     if brief is None or day is None or day > brief or not isinstance(rows, list) or not 1 <= len(rows) <= 20:
         return None
-    if not all(isinstance(x, dict) and set(x) <= {"i", "minutes", "desc"} for x in rows):
+    if not all(isinstance(x, dict) and set(x) <= {"i", "minutes", "desc", "key"} for x in rows):
         return None
     return brief, day, rows
 

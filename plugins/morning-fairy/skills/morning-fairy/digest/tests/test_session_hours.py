@@ -327,3 +327,30 @@ class TestSpans(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Activity(unittest.TestCase):
+    """--activity: Slack, email and browser blocks, drawn left out and never in the totals."""
+    def write(self, tmp, items):
+        p = os.path.join(tmp, "activity.json")
+        with open(p, "w") as fh:
+            json.dump(items, fh)
+        return p
+
+    def iso(self, h, mi=0, day=12):
+        return dt.datetime(2026, 11, day, h, mi, tzinfo=TZ).isoformat()
+
+    def test_items_join_under_the_gap_and_start_left_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            act = self.write(tmp, [
+                {"client": "acme", "kind": "slack", "at": self.iso(10, 0), "title": "#acme-data"},
+                {"client": "acme", "kind": "slack", "at": self.iso(10, 8), "title": "#acme-data"},
+                {"client": "acme", "kind": "slack", "at": self.iso(14, 0), "title": "#acme-data"},
+                {"client": "zephyr", "kind": "browser", "at": self.iso(11, 0), "end": self.iso(11, 20), "title": "zephyr.example"},
+                {"client": "acme", "kind": "tiktok", "at": self.iso(9, 0)}])
+            rows = m.span_rows(os.path.join(tmp, "none"), [], 15, dt.date(2026, 11, 12), dt.date(2026, 11, 12),
+                               activity_path=act)["2026-11-12"]
+        got = [(r["client"], r["kind"], r["start"], r["end"], r["items"], r["counted"]) for r in rows]
+        self.assertEqual(got, [("acme", "slack", "09:55", "10:08", 2, False),
+                               ("zephyr", "browser", "10:59", "11:20", 1, False),
+                               ("acme", "slack", "13:55", "14:00", 1, False)])

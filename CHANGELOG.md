@@ -1,5 +1,11 @@
 # Changelog
 
+- **1.25.0** (2026-12-01): two additions to timesheet hours. Slack messages and emails you sent and Chrome pages you
+  had open now show on the Approve and log timeline (`measure_session_hours.py --activity`, and a new
+  `browser_activity.py` that keeps only pages matching a client's `sites` and prints just the site's host). They start
+  left out, like quiet stretches, so a guess never becomes a figure on its own. And each row can be moved to another
+  work item with a dropdown, listed in clients.json `work_items`; the page sends only the key, and the project and
+  billable flag come from your list.
 - **1.24.1** (2026-11-26): credits Kai Ruether's "Jira (all my sites)" connector for tickets on several Atlassian
   sites, which the run can read alongside the Atlassian connector. Corrects 1.24.0's note on worklog times: Tempo
   draws a worklog in the time zone of your Jira profile.
