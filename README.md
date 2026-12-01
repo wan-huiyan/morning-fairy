@@ -369,7 +369,7 @@ cp <skill>/digest/clients.example.json ~/.morning-fairy/clients.json
 The repo ships only the example. A filled-in map would put someone else's project names in your
 timesheet, and a map that quietly defaulted to empty would report every project as zero hours.
 
-**What it reads for hours, and what it does not.** Three inputs, all from your own machine and calendar:
+**What it reads for hours, and what it does not.** Four inputs, all from your own machine, calendar and accounts:
 
 1. **Your Claude Code session logs** (`~/.claude/projects/`): when you typed, in which project folder.
 2. **Your calendar**: each meeting becomes its own entry at its calendar time, and out-of-office blocks are
@@ -378,7 +378,15 @@ timesheet, and a map that quietly defaulted to empty would report every project 
    time you spent reading what an agent made or writing your answer. They are a guess, so they are not counted
    until you tick them on the page.
 
-It does **not** use your browser history, or Slack and email activity, for hours.
+4. **Slack, email and browser activity** (optional, since 1.25.0): Slack messages and emails you sent, emails
+   you opened in Gmail (their subject, read from the Gmail tab title) and Chrome pages that match a project.
+   `browser_activity.py` reads Chrome's history on this Mac only (not visits synced from your phone) and keeps
+   just the visits that match a project's `sites` in clients.json, printing the site's address, never the page
+   title, except a Gmail subject that matches a project or work item. Each item lands on a work item by its
+   subject, channel or title (`subjects` in clients.json `work_items`). Like quiet stretches, these are a guess
+   and are not counted until you tick them. Reading Chrome's history needs Full Disk Access for the app that runs it.
+
+Received Slack messages and emails you never opened are not used.
 
 How it measures: every Claude session transcript carries a timestamp per message, so messages less than
 15 minutes apart are one stretch of work and a longer gap is dropped. Stretches are merged per project

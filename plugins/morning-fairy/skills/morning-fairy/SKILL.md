@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.25.0
+version: 1.26.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -331,7 +331,12 @@ every meeting, and every quiet stretch, which the Approve and log card draws.
 name only, never the text) and every email you sent (`in:sent`, kind `email`, title the subject), plus the output of
 `python3 -I <skill>/digest/browser_activity.py --start <window start> --end <yesterday>` (Chrome pages matched to a
 client by `sites` in clients.json; it needs Full Disk Access for the app that runs it, and prints `[]` without it).
-Received messages are not activity. Set `client` from the channel, recipients and subject against clients.json, or
+Received messages are not activity, except emails you opened in Gmail: `browser_activity.py` reads each
+one's subject from the Gmail tab title and prints it as kind `gmail` (only when it matches a client or a
+work item; folder pages and other emails are dropped). It reads only this Mac's own visits, not ones
+synced from your phone. The measure gives every item a `key` by matching its subject, channel or page
+title against `subjects` in clients.json `work_items` (the longest match wins), or the client's `default`
+item. `--activity` may be given more than once; one bad item is skipped with a note, never the whole run. Set `client` from the channel, recipients and subject against clients.json, or
 "unattributed" when unsure. Each item becomes a few minutes before it (a page visit, its own length, at most 30
 minutes); items under `--gap` apart join. They come out in `--spans` as kind `slack`, `email` or `browser`, left out,
 and never change the totals: treat them like quiet stretches, give each the `row` of its client, never add them to
@@ -386,8 +391,8 @@ session that logs exactly those rows, with no second OK: the click is the OK. Th
 Sonnet (`claude --chrome --model sonnet`), since the hours are already decided and it only types them
 in; Fill Tempo, which measures and proposes, stays on your default model. It needs the same
 `fill_tempo` block in `clients.json` as Fill Tempo (without it the helper answers "not set up" and the
-page says so). The work item, project and billable setting always come from the brief, never from the
-page; minutes are 5 to 600 in steps of 5 and a description is at most 160 characters. The session
+page says so). The work item, project and billable setting come from the brief, or from your
+clients.json `work_items` list when you pick another item in a row's dropdown, never from anything else the page sends; minutes are 5 to 600 in steps of 5 and a description is at most 160 characters. The session
 reads the day in Tempo first and stops on any mismatch (time already on those work items, a key not in
 the picker, the wrong week).
 **Jira on several sites.** One Atlassian connector reaches one Atlassian account. If your tickets sit on several
@@ -420,10 +425,12 @@ block to count it or leave it out. Where two rows overlap, a hatched strip marks
 the time. Each lane's total is its counted blocks plus a "min other" box, prefilled with whatever the
 morning proposed beyond the blocks, and the tiles and the button add the lanes up. Hovering a block
 says where it came from. Copy each stretch from the measure's `spans` output as
-`{"row","kind","start","end","title","typed","words","counted"}`, where `row` is the index in that day's
+`{"row","kind","start","end","title","typed","words","items","key","counted"}` (whichever the stretch has), where `row` is the index in that day's
 `entries` of the row it counts towards; leave out a stretch that fits no row rather than guess. Set
 each row's `minutes` to what its counted blocks add up to, overlaps included, so the "other" box
-starts at 0. Never add quiet stretches to `minutes`: you tick those in yourself. A row you deliberately propose below its measured time gets no spans: its lane stays empty and
+starts at 0. Never add quiet stretches to `minutes`: you tick those in yourself. Slack, email, Gmail and browser
+blocks (kinds `slack`, `email`, `gmail`, `browser`) are dotted the same way, start left out and are
+handled like quiet stretches: put each on the row whose work item is its `key`, else its client's row. A row you deliberately propose below its measured time gets no spans: its lane stays empty and
 the whole proposal sits in the "other" box, because the box cannot go below zero. A day without `spans` keeps the plain row list.
 
 **Checking what is already logged.** A timesheet tool's API may not answer "are *my* hours in?" — in

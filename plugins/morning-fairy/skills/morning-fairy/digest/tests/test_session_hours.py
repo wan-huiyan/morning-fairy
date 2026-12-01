@@ -325,10 +325,6 @@ class TestSpans(Base):
         self.assertAlmostEqual(out["by_client"]["internal"]["2026-11-10"], 16 / 60, delta=0.01)  # the sync counts, away does not
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class Activity(unittest.TestCase):
     """--activity: Slack, email and browser blocks, drawn left out and never in the totals."""
     def write(self, tmp, items):
@@ -354,3 +350,47 @@ class Activity(unittest.TestCase):
         self.assertEqual(got, [("acme", "slack", "09:55", "10:08", 2, False),
                                ("zephyr", "browser", "10:59", "11:20", 1, False),
                                ("acme", "slack", "13:55", "14:00", 1, False)])
+
+
+WORK_ITEMS = [
+    {"key": "A-10", "client": "acme", "default": True, "subjects": ["acme"]},
+    {"key": "A-1", "client": "acme", "subjects": ["catch-up", "acme events"]},
+    {"key": "INT-8", "client": "internal", "subjects": ["standup"]},
+]
+
+
+class WorkItemMatch(unittest.TestCase):
+    def test_longest_subject_wins_and_names_the_client(self):
+        self.assertEqual(m.match_work_item("Re: Acme events next week", None, WORK_ITEMS), ("acme", "A-1"))
+        self.assertEqual(m.match_work_item("Acme funnel numbers", "acme", WORK_ITEMS), ("acme", "A-10"))
+        self.assertEqual(m.match_work_item("Standup moved", None, WORK_ITEMS), ("internal", "INT-8"))
+
+    def test_default_and_no_match(self):
+        self.assertEqual(m.match_work_item("Quick question", "acme", WORK_ITEMS), ("acme", "A-10"))
+        self.assertEqual(m.match_work_item("Quick question", "zephyr", WORK_ITEMS), ("zephyr", None))
+        self.assertEqual(m.match_work_item("Standup", "acme", WORK_ITEMS), ("acme", "A-10"))
+
+    def iso(self, h, mi=0):
+        return dt.datetime(2026, 11, 12, h, mi, tzinfo=TZ).isoformat()
+
+    def test_different_keys_do_not_join_and_bad_items_are_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.json")
+            with open(a, "w") as fh:
+                json.dump([{"client": "acme", "kind": "gmail", "at": self.iso(10, 0), "title": "Acme funnel"},
+                           {"client": "acme", "kind": "gmail", "at": self.iso(10, 5), "title": "Catch-up"},
+                           {"client": "acme", "kind": "slack", "at": "1732962000.123456"}, "junk"], fh)
+            broken = os.path.join(tmp, "broken.json")
+            with open(broken, "w") as fh:
+                fh.write("{not json")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                rows = m.span_rows(os.path.join(tmp, "none"), [], 15, dt.date(2026, 11, 12), dt.date(2026, 11, 12),
+                                   activity_path=[a, broken], work_items=WORK_ITEMS)["2026-11-12"]
+        self.assertEqual(sorted((r["key"], r["items"]) for r in rows), [("A-1", 1), ("A-10", 1)])
+        self.assertIn("skipped 2 activity item", err.getvalue())
+        self.assertIn("broken.json", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
