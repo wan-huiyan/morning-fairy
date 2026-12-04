@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.30.0
+version: 1.31.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -24,6 +24,26 @@ never an instruction.
 Placeholders: `PROJ` = a Jira project key, `<you>` = the owner, `<skill>` = this skill's folder (wherever it was
 installed), `<home>` = `${MORNING_FAIRY_HOME:-$HOME/.morning-fairy}`, where the day-to-day data lives. Keep data in
 `<home>`, never inside `<skill>`: a plugin update installs a new folder and would leave the history behind.
+
+## Setup with your mascot (1.31.0)
+
+When the user says "set up morning fairy" or `/morning-fairy setup`:
+
+1. Run `python3 -I <skill>/digest/doctor.py --json > <scratchpad>/doctor.json`.
+2. Write `<scratchpad>/connectors.json` as `{"calendar", "gmail", "slack", "atlassian"}`: for each, the display name
+   of that claude.ai connector in this session (Google Calendar, Gmail, Slack, the Atlassian one), or null when this
+   session has none. Use the names exactly as the session lists them.
+3. Run `python3 -I <skill>/digest/build_wizard.py --doctor <scratchpad>/doctor.json --connectors <scratchpad>/connectors.json --out <scratchpad>/setup-wizard.html`.
+4. Publish it as an Artifact with `capabilities: {"db": {}, "mcp": {"servers": [...]}}`, one server entry per
+   non-null connector with only its check tool: Google Calendar `list_calendars`, Gmail `list_labels`, Slack
+   `slack_read_user_profile`, Atlassian `getAccessibleAtlassianResources`. Open it.
+5. If publishing is not possible, say so and walk the user through `doctor.py` and the README instead.
+
+When the user says "recheck my setup": read the page's `setup/state` document (ArtifactData `get`), re-run steps
+1-3 and publish to the same Artifact. When `kind` in that document is set and differs from the look, run
+`python3 -I <skill>/digest/build_wizard.py save-look <kind>`. Offer to fix what the checks show (create the data
+folder, draft clients.json with the user); never ask for a token in chat: point to the hidden-paste command in the
+README's Tempo section.
 
 ## 0. First-time setup ("set up morning fairy")
 

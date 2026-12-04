@@ -241,8 +241,8 @@ def main(argv=None):
             print(f"  [{MARK[r['status']]}] {r['name']}: {r['detail']}")
             if r["fix"] and r["status"] != OK:
                 print(f"         fix: {r['fix']}")
-    print("\nConnectors (calendar, email, chat, Jira, Drive) are checked by Claude, not by this script:")
-    print('say "set up morning fairy" in Claude Code.')
+    print("\nConnectors (calendar, email, chat, Jira) are checked by Claude, not by this script:")
+    print('say "set up morning fairy" in Claude Code, and your mascot walks you through the rest.')
     return 1 if bad else 0
 
 

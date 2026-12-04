@@ -1,5 +1,9 @@
 # Changelog
 
+- **1.31.0** (2026-12-04): a setup wizard. Say "set up morning fairy" and Claude publishes a page where the mascot you
+  pick walks you through the essentials, checking each connector live with one read-only call and showing only
+  connected or not, then offers Tempo hours and the other extras as cards. Steps on your Mac come from `doctor.py`;
+  "recheck my setup" re-runs them. The pick becomes your brief's look. New: `digest/build_wizard.py`, `digest/wizard.js`.
 - **1.30.0** (2026-12-04): a billable work item that rolls every month. On the Tempo API route, `tempo_day.py add` puts
   a worklog on a month-titled item ("December 2026 Support - ...") onto the same project's item for the worklog's own
   month and prints `MOVED`, or stops when there is no such item or two; `tempo_day.py sync <date>` points clients.json
