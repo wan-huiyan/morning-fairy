@@ -25,7 +25,7 @@ import time
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 HOST, PORT = "127.0.0.1", 8765
 # Data lives outside the skill folder, so a plugin update (a new versioned folder) does not leave the history behind.
@@ -234,34 +234,72 @@ def start_root():
     return p if p.is_dir() else None
 
 
-def launch_claude(folder, prompt, chrome=False, model=None):
-    """Open a Terminal window (macOS) running Claude Code on the prompt in folder. The folder must sit inside start.json's
-    root (your home folder when there is none); anything else, or a missing folder, opens in your home folder. The prompt
-    goes through a private file that the new shell reads once and deletes, so newlines and quotes reach Claude as written.
-    `claude` starts in your own default permission mode. chrome=True adds --chrome, which a terminal session needs to reach
-    the Claude in Chrome extension (without it the session has no Chrome tools at all). Only Fill Tempo asks for it: Start
-    sessions can come from mail, chat or web finds, so they do not get your signed-in Chrome. model, when given, is passed
-    as --model (an alias such as "sonnet"). Tests replace this."""
-    where = Path(os.path.realpath(os.path.expanduser(str(folder)))) if folder else Path.home()
-    root = start_root() or Path(os.path.realpath(Path.home()))
-    if not where.is_dir() or not (where == root or root in where.parents):
-        where = Path.home()
-    box = DIGEST / "runs" / "launch"
+CLAUDE_APP = Path("/Applications/Claude.app")
+APP_PROMPT_MAX = 12000  # the app keeps about 14,000 characters of a link's prompt; a longer one goes through a file
+
+
+def open_in():
+    """Where buttons start sessions: "app" (a new Code session in the Claude desktop app) or "terminal". start.json's
+    "open_in" decides; without it, the app when it is installed, else Terminal."""
+    try:
+        choice = json.loads(START_CONFIG.read_text(encoding="utf-8")).get("open_in")
+    except (OSError, ValueError, AttributeError):
+        choice = None
+    if choice in ("app", "terminal"):
+        return choice
+    return "app" if CLAUDE_APP.is_dir() else "terminal"
+
+
+def _prompt_file(box, prompt, prefix="prompt-", keep=600):
+    """Write the prompt to a private file in box (mode 600, folder 700) and return its path. Files with the same prefix
+    older than `keep` seconds are swept first: leftovers from a launch whose session never read them."""
     box.mkdir(parents=True, exist_ok=True)
     os.chmod(box, 0o700)
-    for old in box.glob("prompt-*.txt"):  # leftovers from a launch whose shell never ran
+    for old in box.glob(prefix + "*.txt"):
         try:
-            if time.time() - old.stat().st_mtime > 600:
+            if time.time() - old.stat().st_mtime > keep:
                 old.unlink()
         except OSError:
             pass
-    fd, path = tempfile.mkstemp(prefix="prompt-", suffix=".txt", dir=str(box))
+    fd, path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=str(box))
     try:
         with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as fh:
             fh.write(prompt)
     except (OSError, ValueError):
         Path(path).unlink(missing_ok=True)
         raise OSError("could not write the prompt")
+    return path
+
+
+def launch_app(where, prompt):
+    """Open a new Code session in the Claude desktop app, in folder `where`, with the prompt typed into its box (the
+    app does not send it: you press Enter). It runs `open claude://code/new?q=…&folder=…`. A prompt longer than
+    APP_PROMPT_MAX goes through a private file the session is asked to read. The session uses the app's own default
+    model and permission mode, and has Claude in Chrome whenever the app has it on."""
+    q = prompt
+    if len(prompt) > APP_PROMPT_MAX:
+        path = _prompt_file(DIGEST / "runs" / "launch", prompt, prefix="task-", keep=86400)  # you may send it later
+        q = f"Read the task in {path} and follow it. Delete that file once you have read it."
+    link = "claude://code/new?" + urlencode([("q", q), ("folder", str(where))], quote_via=quote)
+    subprocess.run(["/usr/bin/open", link], check=True, capture_output=True, timeout=20)
+
+
+def launch_claude(folder, prompt, chrome=False, model=None):
+    """Start a Claude Code session on the prompt in folder: in the Claude desktop app (launch_app) when open_in() says
+    "app", else in a Terminal window (macOS) running Claude Code on the prompt in folder. The folder must sit inside start.json's
+    root (your home folder when there is none); anything else, or a missing folder, opens in your home folder. The prompt
+    goes through a private file that the new shell reads once and deletes, so newlines and quotes reach Claude as written.
+    `claude` starts in your own default permission mode. chrome=True adds --chrome, which a terminal session needs to reach
+    the Claude in Chrome extension (without it the session has no Chrome tools at all). Only Fill Tempo asks for it: Start
+    sessions can come from mail, chat or web finds, so they do not get your signed-in Chrome. model, when given, is passed
+    as --model (an alias such as "sonnet"). Both apply to Terminal only. Tests replace this."""
+    where = Path(os.path.realpath(os.path.expanduser(str(folder)))) if folder else Path.home()
+    root = start_root() or Path(os.path.realpath(Path.home()))
+    if not where.is_dir() or not (where == root or root in where.parents):
+        where = Path.home()
+    if open_in() == "app":
+        return launch_app(where, prompt)  # chrome and model are the app's own settings there
+    path = _prompt_file(DIGEST / "runs" / "launch", prompt)
     q = shlex.quote(path)
     cmd = f'cd {shlex.quote(str(where))} && p="$(cat {q})" && rm -f {q} && claude{" --chrome" if chrome else ""}{" --model " + shlex.quote(model) if model else ""} "$p"'
     script = 'tell application "Terminal"\nactivate\ndo script "' + cmd.replace("\\", "\\\\").replace('"', '\\"') + '"\nend tell'

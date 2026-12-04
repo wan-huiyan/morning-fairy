@@ -1,5 +1,10 @@
 # Changelog
 
+- **1.32.0** (2026-12-04): Start in Claude, Fill Tempo and Approve and log open a new Code session in the Claude
+  desktop app (`claude://code/new`) in the right folder, with the prompt typed in and waiting for Enter. Without the
+  app, or with `"open_in": "terminal"` in `start.json`, they open Terminal as before. App sessions use the app's own
+  default model, permission mode and Claude in Chrome setting, so Approve and log no longer runs on Sonnet there, and
+  Start sessions get Chrome when the app has it on. A prompt over 12,000 characters goes through a private file.
 - **1.31.1** (2026-12-04): the wizard's Tempo site step shows the site you saved (and its EU tick) again after a
   reload, until "recheck my setup" turns it on.
 - **1.31.0** (2026-12-04): a setup wizard. Say "set up morning fairy" and Claude publishes a page where the mascot you

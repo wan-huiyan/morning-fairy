@@ -246,13 +246,14 @@ class Route(Config, unittest.TestCase):
 class Model(unittest.TestCase):
     """The command Terminal is told to run: logging on Sonnet, Fill Tempo on your default model. osascript is replaced."""
     def command(self, launch):
-        saved, ran = (serve.DIGEST, serve.subprocess.run), []
+        saved, ran = (serve.DIGEST, serve.subprocess.run, serve.CLAUDE_APP), []
         tmp = Path(tempfile.mkdtemp())
         serve.DIGEST, serve.subprocess.run = tmp, lambda args, **kw: ran.append(args[-1])
+        serve.CLAUDE_APP = tmp / "no-such.app"  # the Terminal route; the app route ignores model and chrome
         try:
             launch("a prompt", str(tmp))
         finally:
-            serve.DIGEST, serve.subprocess.run = saved
+            serve.DIGEST, serve.subprocess.run, serve.CLAUDE_APP = saved
             shutil.rmtree(tmp, ignore_errors=True)
         self.assertEqual(len(ran), 1)
         return ran[0]
