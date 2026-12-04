@@ -292,7 +292,7 @@ HOST_RE = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}")
 
 def tempo_api(cfg):
     """The "tempo_api" block of fill_tempo as {site, host, python}, or None: then Approve and log uses the browser.
-    site (required) is your Jira site; host is Tempo's API host (api.eu.tempo.io for EU-hosted Tempo); python is the
+    jira_site (required) is your Jira site; host is Tempo's API host (api.eu.tempo.io for EU-hosted Tempo); python is the
     interpreter the session runs tempo_day.py with (a path, for a company proxy that only the system Python trusts)."""
     t = cfg.get("tempo_api") if isinstance(cfg, dict) else None
     if not isinstance(t, dict):
@@ -314,13 +314,16 @@ def log_prompt(brief, day, rows, cfg):
         sys.path.insert(0, str(CODE))  # -I leaves this folder off the path
     import build_digest
     ok = build_digest.log_rows(json.loads(content.read_text(encoding="utf-8")), day.isoformat(), rows)
+    api = tempo_api(cfg)
     lines = []
     for n, (e, m, desc) in enumerate(ok, 1):
+        if api:  # the session passes it to a shell command in single quotes: nothing inside may end them or expand
+            desc = " ".join(re.sub(r"[$`\\]", "", desc.replace('"', "\u2019").replace("'", "\u2019")).split()) or "Work"
         start = e.get("start") if isinstance(e.get("start"), str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", e["start"]) else None
         lines.append(f'{n}) {e["project"]}, work item {e.get("key") or "(none: stop and ask me)"}, {m // 60}h{m % 60:02d}, '
                      f'{"starting at " + start + " (a calendar meeting: log it at that time), " if start else ""}'
-                     f'{"billable" if e.get("billable") else "non-billable"}, description "{desc.replace(chr(34), chr(39))}"')
-    api = tempo_api(cfg)
+                     f'{"billable" if e.get("billable") else "non-billable"}, description '
+                     + (f"'{desc}'" if api else f'"{desc.replace(chr(34), chr(39))}"'))
     tempo = api and " ".join([shlex.quote(os.path.expanduser(api["python"])), "-I", shlex.quote(str(TEMPO_DAY)),
                               "--site", api["site"], "--tempo-host", api["host"]])
     val = {"skill_md": str(CODE.parent / "SKILL.md"), "tempo_url": cfg["tempo_url"].strip(), "tempo": tempo or ""}

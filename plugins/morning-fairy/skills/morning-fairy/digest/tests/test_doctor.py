@@ -75,6 +75,11 @@ class Settings(unittest.TestCase):
             self.assertNotIn("secret-value", str(r))
             zshrc.write_text('export TEMPO_API_TOKEN="a"\nexport JIRA_EMAIL="b"\nexport JIRA_API_TOKEN="c"\n')
             self.assertEqual(doctor.check_tempo(self.home, self.code)["status"], doctor.OK)
+            block["tempo_api"] = {"site": "x.atlassian.net"}  # the wrong key: serve.py would use the browser
+            (self.home / "clients.json").write_text(json.dumps({"fill_tempo": block}))
+            r = doctor.check_tempo(self.home, self.code)
+            self.assertEqual(r["status"], doctor.WARN)
+            self.assertIn("jira_site", str(r))
 
     def test_tempo_is_off_without_a_fill_tempo_block(self):
         (self.home / "clients.json").write_text(json.dumps({"clients": []}))

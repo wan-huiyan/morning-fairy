@@ -6,7 +6,9 @@
   your own worklogs, takes the clock time as Tempo shows it (no time-zone offset) and has no 10,000-worklog cap, so
   busy admin items log like any other. The script can list and add, never edit or delete; a scoped Jira token works
   through api.atlassian.com. `doctor.py` checks the three secrets are set without printing them. Off unless the
-  block is there; Fill Tempo still uses the browser.
+  block is there; Fill Tempo still uses the browser. On this route a description reaches the shell command in single
+  quotes with quotes, `$`, backticks and backslashes taken out, so no description can run code or read a secret; a
+  second run skips a gap-placed worklog it already added (same item, length and description).
 - **1.28.1** (2026-12-01): the work-item dropdown's open list now takes the world's colours, light and dark, instead
   of the grey system menu: rounded card, accent border, the chosen item filled with the accent, and an arrow that
   turns when open (CSS `appearance: base-select`, Chrome 135 and later; other browsers keep the plain list).

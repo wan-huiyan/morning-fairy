@@ -154,7 +154,12 @@ def check_tempo(home, code_dir):
     if not isinstance(block, dict) or not str(block.get("tempo_url", "")).strip():
         return item("optional", "Tempo buttons", OFF, "off: clients.json has no \"fill_tempo\" block with a tempo_url",
                     "Add the fill_tempo block from clients.example.json.")
-    if isinstance(block.get("tempo_api"), dict):  # Approve and log through Tempo's API: three secrets, no Chrome
+    api = block.get("tempo_api")
+    if api is not None and not (isinstance(api, dict) and isinstance(api.get("jira_site"), str)
+                                and re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}", api["jira_site"].strip().lower())):
+        return item("optional", "Tempo buttons", WARN, "tempo_api is set but has no valid \"jira_site\", so Approve and log still uses the browser",
+                    "Set \"jira_site\": \"your-site.atlassian.net\" inside tempo_api.")
+    if api is not None:  # Approve and log through Tempo's API: three secrets, no Chrome
         missing = [n for n in ("TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN") if not secret_present(n)]
         if missing:
             return item("optional", "Tempo buttons", WARN, "tempo_api is set, but " + ", ".join(missing) + " is not in ~/.zshrc",

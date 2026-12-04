@@ -209,8 +209,17 @@ class Route(Config, unittest.TestCase):
         p, folder, chrome = self.launched[0]
         self.assertFalse(chrome)
         self.assertIn(f"/usr/bin/python3 -I {serve.TEMPO_DAY} --site acme.atlassian.net --tempo-host api.tempo.io list {DAY}", p)
-        self.assertIn('work item ACME-1, 2h00, billable, description "Deck checks"', p)
+        self.assertIn("work item ACME-1, 2h00, billable, description 'Deck checks'", p)
         self.assertNotIn(FILL["tempo_url"], p, "the browser page is not part of this route")
+
+    def test_with_tempo_api_a_description_can_never_reach_the_shell(self):
+        self.use_config(dict(FILL, tempo_api={"jira_site": "acme.atlassian.net"}))
+        self.assertEqual(self.post(self.body([{"i": 0, "minutes": 60, "desc": "Fix $TEMPO_API_TOKEN `x` $(y) it's \\ \"z\""}])), 200)
+        p = self.launched[0][0]
+        d = p.split("description ", 1)[1]
+        self.assertTrue(d.startswith("'Fix TEMPO_API_TOKEN x (y) it\u2019s \u2019z\u2019'"), d[:60])
+        for bad in "$`\\":
+            self.assertNotIn(bad, d.split("'.")[0])
         self.assertNotIn("{", p, "every placeholder is filled")
         self.assertNotIn("\n", p)
 
