@@ -105,9 +105,10 @@
   function ground(x) { return 158 + 9 * Math.sin(x / HILL.W * Math.PI * 1.7 + 0.5); }
   function back(x) { return 136 + 14 * Math.sin(x / HILL.W * Math.PI * 2.3 + 2); }
   function signX(i) { return 70 + i * 112; }
+  var CLOUDS = [[420, 12, 1, "a"], [540, 46, 0.7, "b"]];  // x, y, scale; the cloud path spans 66 x 30 at scale 1
   function sunAt(f) {  // f = share of the essentials done, 0..1: low on the left at dawn, high over the hill by the end
     var t = Math.max(0, Math.min(1, f));
-    if (t === 0) return { x: 22, y: 138 };  // dawn: peeking over the hill's left edge
+    if (t === 0) return { x: 0, y: 140 };  // dawn: half over the hill's left edge, clear of the first signpost
     return { x: Math.round(40 + t * 260), y: Math.round(62 - t * 30) };  // then above the signposts, climbing
   }
   function line(fn, a, b, step) {
@@ -126,7 +127,7 @@
     gmail: { scene: "scene-mail", say: "Email tells me what is waiting on you. I only ever read; I never send anything." },
     slack: { scene: "scene-chat", say: "Slack shows me the threads you are part of. Skip this if your team doesn't use it." },
     projects: { scene: "scene-projects", say: "Last one: which projects do you work on? Then I know which work is which.",
-                ok: "Your projects are set up." },
+                ok: "Your projects are set up.", todo: "Your projects file needs a fix first. Say “fix my projects file” to Claude." },
     "tempo-tokens": { scene: "scene-projects", say: "Tempo needs two tokens saved on your Mac: one from Tempo, one from Jira.",
                       ok: "Your tokens are saved.", todo: "Follow the hidden-paste steps in the README's Tempo section, so no token ever goes through a chat." },
     "tempo-atlassian": { scene: "scene-plug", say: "The Atlassian connector lets me read your Jira work items." },
@@ -212,7 +213,7 @@
       var seed = 7, rnd = function (a, b) { seed = (seed * 9301 + 49297) % 233280; return a + (b - a) * seed / 233280; };
       var stars = svgEl("g", { "class": "stars" }, hill);
       for (var i = 0; i < 24; i++) svgEl("circle", { cx: rnd(8, 632).toFixed(0), cy: rnd(6, 110).toFixed(0), r: rnd(0.6, 1.6).toFixed(1), opacity: rnd(0.3, 0.8).toFixed(2) }, stars);
-      [[420, 12, 1, "a"], [540, 46, 0.7, "b"]].forEach(function (c) {
+      CLOUDS.forEach(function (c) {
         var g = svgEl("g", { "class": "drift " + c[3] }, hill);
         svgEl("path", { "class": "cloud", transform: "translate(" + c[0] + " " + c[1] + ") scale(" + c[2] + ")",
                         d: "M8 30C-2 30-2 16 9 16 9 6 22 2 28 10 32 0 50 2 50 14 60 12 64 30 54 30Z" }, g);
@@ -462,7 +463,7 @@
         btns.appendChild(button(doc, "Next", true, function () { advance("done"); }));
       }
 
-      if (s.id === "projects" && s.status !== "ok") {
+      if (s.id === "projects" && s.status === "off") {  // no file yet: type them here. A broken file keeps the doctor's fix.
         projectsForm(bubble, status, btns, face, cheer);
       } else if (s.kind === "mac") {
         if (s.status === "ok") cheer("✓ " + (copy.ok || "Done."));
@@ -470,6 +471,7 @@
           face("sweat");
           status.className = "status bad";
           status.textContent = copy.todo || "This needs a fix on your Mac.";
+          if (s.detail) bubble.appendChild(el(doc, "p", "muted", s.detail));
           if (s.fix) { var f = el(doc, "p", "fix", s.fix); bubble.appendChild(f); }
           bubble.appendChild(el(doc, "p", "muted", "When it’s done, say “recheck my setup” to Claude and this page updates."));
           btns.appendChild(button(doc, "Skip for now", false, function () { advance("skipped"); }));
@@ -580,7 +582,7 @@
     projectsSaved = (await loadProjects(db)).length > 0;
     // a Mac-side step the doctor no longer sees as ok is not done, whatever was saved before
     ess.concat.apply(ess, cards.map(function (c) { return c.steps || []; })).forEach(function (t) {
-      if (t.kind === "mac" && t.status !== "ok" && state.steps[t.id] === "done" && !(t.id === "projects" && projectsSaved)) delete state.steps[t.id];
+      if (t.kind === "mac" && t.status !== "ok" && state.steps[t.id] === "done" && !(t.id === "projects" && t.status === "off" && projectsSaved)) delete state.steps[t.id];
     });
     loaded = true;
     drawCards();
@@ -593,6 +595,6 @@
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
                           nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
                           cleanProjects: cleanProjects, splitFolders: splitFolders, loadProjects: loadProjects,
-                          saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt };
+                          saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt, CLOUDS: CLOUDS };
   if (typeof document !== "undefined") start(document);
 })();

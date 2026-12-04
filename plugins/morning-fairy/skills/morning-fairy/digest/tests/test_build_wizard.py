@@ -171,6 +171,29 @@ class SaveProjects(unittest.TestCase):
         self.assertEqual([x["name"] for x in c["clients"]], ["acme", "Zephyr"])
         self.assertTrue(list((self.home / "mf").glob("clients.json.bak-*")))
 
+    def test_a_second_run_keeps_the_first_backup_and_adds_nothing_twice(self):
+        (self.home / "mf").mkdir()
+        orig = json.dumps({"clients": [{"name": "old"}]})
+        (self.home / "mf" / "clients.json").write_text(orig)
+        self.run_with({"projects": [{"name": "Acme"}]})
+        after_first = (self.home / "mf" / "clients.json").read_text()
+        self.run_with({"projects": [{"name": "Acme"}]})
+        self.assertEqual((self.home / "mf" / "clients.json").read_text(), after_first)
+        self.run_with({"projects": [{"name": "Acme"}, {"name": "Zephyr"}]})
+        baks = sorted((self.home / "mf").glob("clients.json.bak-*"))
+        self.assertEqual(baks[0].read_text(), orig)
+        self.assertEqual(len(baks), 2)
+
+    def test_a_legacy_file_beside_the_code_is_the_base_not_lost(self):
+        code = self.home / "code"
+        code.mkdir()
+        (code / "clients.json").write_text(json.dumps({"clients": [{"name": "legacy", "patterns": ["/l"]}], "fill_tempo": {"x": 1}}))
+        self.src.write_text(json.dumps({"projects": [{"name": "Acme"}]}))
+        bw.save_projects(self.src, code_dir=code)
+        c = self.clients()
+        self.assertEqual([x["name"] for x in c["clients"]], ["legacy", "Acme"])
+        self.assertEqual(c["fill_tempo"], {"x": 1})
+
     def test_page_text_is_cleaned(self):
         self.run_with({"projects": [{"name": "  Big   Co  ", "folders": [" big ", "big", "", 7, "a\nb"]},
                                     {"name": "", "folders": ["x"]}, {"name": "x" * 41}, {"name": "big co"}, "junk"]})

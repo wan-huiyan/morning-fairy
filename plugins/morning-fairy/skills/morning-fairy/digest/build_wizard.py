@@ -128,9 +128,11 @@ def clean_projects(raw):
     return out
 
 
-def save_projects(src):
+def save_projects(src, code_dir=HERE):
     """Write the projects saved on the wizard (the page's setup/projects record, as a file) into clients.json.
-    A new file gets one client per project; an existing one is backed up and only gains names it does not have."""
+    A new file gets one client per project; an existing one is backed up and only gains names it does not have.
+    A clients.json still beside the code (before 1.17.0) is the starting point, so its projects move home, not vanish.
+    With nothing new to add it writes nothing, and it never overwrites an earlier backup."""
     import datetime
     import os
     try:
@@ -142,19 +144,30 @@ def save_projects(src):
         fail("no usable project names in that record; nothing was written")
     home = Path(os.environ.get("MORNING_FAIRY_HOME") or Path.home() / ".morning-fairy")
     path = home / "clients.json"
+    legacy = Path(code_dir) / "clients.json"
+    base = path if path.exists() else legacy if legacy.exists() else None
     data = {"clients": []}
-    if path.exists():
-        text = path.read_text(encoding="utf-8")
+    if base is not None:
+        text = base.read_text(encoding="utf-8")
         try:
             data = json.loads(text)
         except ValueError as e:
-            fail(f"{path} is not valid JSON ({e}); fix it first, nothing was written")
+            fail(f"{base} is not valid JSON ({e}); fix it first, nothing was written")
         if not isinstance(data, dict) or not isinstance(data.setdefault("clients", []), list):
-            fail(f"{path} has no \"clients\" list; nothing was written")
-        bak = path.with_name(f"clients.json.bak-{datetime.date.today().isoformat()}-before-wizard")
-        bak.write_text(text, encoding="utf-8")
+            fail(f"{base} has no \"clients\" list; nothing was written")
     have = {str(c.get("name", "")).lower() for c in data["clients"] if isinstance(c, dict)}
     added = [p["name"] for p in projects if p["name"].lower() not in have]
+    if not added and base == path:
+        print("ADDED: none; ALREADY THERE: " + ", ".join(p["name"] for p in projects))
+        return path
+    if base is not None:
+        stem = f"clients.json.bak-{datetime.date.today().isoformat()}-before-wizard"
+        bak, n = home / stem, 1
+        while bak.exists():
+            n += 1
+            bak = home / f"{stem}-{n}"
+        home.mkdir(parents=True, exist_ok=True)
+        bak.write_text(text, encoding="utf-8")
     data["clients"] += [{"name": p["name"], "patterns": p["folders"], "labels": [p["name"]]}
                         for p in projects if p["name"] in added]
     home.mkdir(parents=True, exist_ok=True)
@@ -237,6 +250,7 @@ animation:spin 50s linear infinite}
 @keyframes smoke{50%{transform:translate(2px,-3px)}}
 .houselabel{font:600 15px var(--hand);fill:var(--muted);text-anchor:middle}
 #walker{transition:transform .6s var(--ease)}
+#walker use{transform-box:fill-box;transform-origin:50% 100%}
 #walker.walking use{animation:bob .3s ease-in-out 2}
 @keyframes bob{50%{transform:translateY(-4px)}}
 /* the cards */

@@ -115,3 +115,17 @@ describe("projects store", () => {
     assert.deepEqual(await W.loadProjects(null), []);
   });
 });
+
+describe("the hill's geometry", () => {
+  // the sun with its rays (radius 45) must clear every signpost board and both clouds, at every stage of the walk
+  const boards = [0, 1, 2, 3, 4].map((i) => { const x = W.signX(i), y = W.ground(x) - 3; return [x - 17, y - 50, x + 17, y - 27]; });
+  const clouds = W.CLOUDS.map(([x, y, k]) => [x - 2 * k, y, x + 64 * k, y + 30 * k]);
+  const hits = (p, r, [a, b, c, d]) => Math.hypot(Math.max(a - p.x, 0, p.x - c), Math.max(b - p.y, 0, p.y - d)) < r;
+  const clash = (sunAt) => [0, 0.2, 0.4, 0.6, 0.8, 1].flatMap((f) =>
+    boards.concat(clouds).filter((box) => hits(sunAt(f), 45, box)).map(() => f));
+  it("the sun clears every signpost and cloud", () => assert.deepEqual(clash(W.sunAt), []));
+  it("and the check catches the first version's path, which hit signpost 1", () => {
+    const old = (f) => ({ x: Math.round(46 + f * 250), y: Math.round(128 - f * 92) });
+    assert.notDeepEqual(clash(old), []);
+  });
+});
