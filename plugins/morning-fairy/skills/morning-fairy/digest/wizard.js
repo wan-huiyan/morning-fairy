@@ -104,6 +104,16 @@
     s.appendChild(u);
     return s;
   }
+  function scene(doc, id) {
+    var NS = "http://www.w3.org/2000/svg";
+    var s = doc.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 120 80");
+    s.setAttribute("class", "scene");
+    s.setAttribute("aria-hidden", "true");
+    var src = doc.getElementById(id);
+    if (src) Array.prototype.forEach.call(src.childNodes, function (n) { s.appendChild(n.cloneNode(true)); });
+    return s;
+  }
   function button(doc, text, primary, onClick) {
     var b = el(doc, "button", primary ? "primary" : "", text);
     b.type = "button";
@@ -125,6 +135,8 @@
     var trail = doc.getElementById("trail");
     var flow = null;  // {steps, i, done()}
     var walker = null;
+    var busy = false;  // one step change at a time: a double click must not skip a step
+    var loaded = false;  // cards stay inert until the saved progress is read
 
     function show(name) {
       Object.keys(screens).forEach(function (k) { screens[k].hidden = k !== name; });
@@ -162,13 +174,17 @@
       data.kinds.forEach(function (k) {
         var b = button(doc, "", false, async function () {
           state.kind = k; await save();
-          Array.prototype.forEach.call(row.children, function (c) { c.setAttribute("aria-pressed", "false"); });
+          Array.prototype.forEach.call(row.children, function (c) {
+            c.setAttribute("aria-pressed", "false");
+            c.replaceChild(svgUse(doc, "w-" + c.dataset.kind + "-calm", null, NAMES[c.dataset.kind]), c.firstChild);
+          });
           b.setAttribute("aria-pressed", "true");
           b.replaceChild(mascot("happy", null, NAMES[k]), b.firstChild);
           replay(b.firstChild, "hop");
           go.disabled = false;
         });
         b.setAttribute("aria-pressed", "false");
+        b.dataset.kind = k;
         b.appendChild(svgUse(doc, "w-" + k + "-calm", null, NAMES[k]));
         b.appendChild(el(doc, "span", "", NAMES[k] || k));
         row.appendChild(b);
@@ -185,10 +201,17 @@
       step();
     }
     async function advance(status) {
-      var s = flow.steps[flow.i];
-      state.steps[s.id] = status; await save();
-      flow.i = nextIndex(flow.steps, state.steps, flow.i + 1);
-      step();
+      if (busy || !flow) return;
+      busy = true;
+      try {
+        var s = flow.steps[flow.i];
+        state.steps[s.id] = status; await save();
+        flow.i = nextIndex(flow.steps, state.steps, flow.i + 1);
+        step();
+      } finally { busy = false; }
+    }
+    function home() {  // where a finished flow goes back to: the essentials until they are done, then the ready screen
+      return nextIndex(ess, state.steps, 0) < ess.length ? begin(ess, 0, ready) : ready();
     }
 
     function step() {
@@ -198,7 +221,9 @@
       drawTrail();
       if (flow.steps === ess) scr.appendChild(el(doc, "p", "muted", "Step " + (flow.i + 1) + " of " + ess.length));
       scr.appendChild(el(doc, "h2", "", s.title));
-      scr.appendChild(svgUse(doc, copy.scene || "scene-folder", "scene", null));
+      var pic = scene(doc, copy.scene || "scene-folder");
+      scr.appendChild(pic);
+      function swapScene(id) { var n = scene(doc, id); scr.replaceChild(n, pic); pic = n; }
       var stage = el(doc, "div", "stage");
       var guide = mascot("calm", "guide", NAMES[state.kind] || "Your guide");
       stage.appendChild(guide);
@@ -212,8 +237,9 @@
       var btns = el(doc, "div", "btns");
       scr.appendChild(btns);
       function face(mood) { var g = mascot(mood, "guide", NAMES[state.kind] || "Your guide"); stage.replaceChild(g, stage.firstChild); return g; }
-      function cheer(text) {
+      function cheer(text, keep) {
         status.className = "status ok"; status.textContent = text;
+        if (keep) { state.steps[s.id] = "done"; save(); }  // a passed live check counts even if the page closes now
         var g = face("happy"); replay(g, "hop"); stage.classList.add("spark");
         btns.textContent = "";
         btns.appendChild(button(doc, "Next", true, function () { advance("done"); }));
@@ -236,7 +262,7 @@
           var r = await checkStep(mcp, s);
           check.disabled = false;
           if (r.outcome === "ok") {
-            cheer("✓ Connected.");
+            cheer("✓ Connected.", true);
             if (r.sites && r.sites.length) {
               bubble.appendChild(el(doc, "p", "muted", "It reaches these sites:"));
               var ul = el(doc, "ul", "sites");
@@ -249,8 +275,9 @@
           status.className = "status bad";
           status.textContent = r.outcome === "failed" ? "It answered with a problem: " + r.message
                                                       : (SAY[r.outcome] || SAY.connect)(name);
+          if (r.outcome === "connect" || r.outcome === "reconnect") swapScene("scene-plug");
           if (r.outcome === "allow" && perms && perms.manage) {
-            btns.appendChild(button(doc, "Open this page’s permissions", false, function () { perms.manage().catch(function () {}); }));
+            btns.appendChild(button(doc, "Open this page’s permissions", false, function () { Promise.resolve().then(function () { return perms.manage(); }).catch(function () {}); }));
           }
           check.textContent = "Check again";
         });
@@ -262,7 +289,7 @@
 
     function ready() {
       var s = screens.ready; s.textContent = "";
-      s.appendChild(svgUse(doc, "scene-party", "scene", null));
+      s.appendChild(scene(doc, "scene-party"));
       var stage = el(doc, "div", "stage");
       var g = mascot("starry", "guide", NAMES[state.kind] || "Your guide");
       stage.appendChild(g);
@@ -289,8 +316,15 @@
         var d = el(doc, "div", "opt");
         d.appendChild(el(doc, "strong", "", c.title));
         d.appendChild(el(doc, "p", "status " + (c.status === "ok" ? "ok" : ""), c.status === "ok" ? "✓ On" : "Not set up"));
+        if (c.detail && !c.steps) d.appendChild(el(doc, "p", "muted", c.detail));
         if (c.steps) {
-          d.appendChild(button(doc, c.status === "ok" ? "Check it" : "Set it up", false, function () { begin(c.steps, 0, ready); }));
+          var go = button(doc, c.status === "ok" ? "Check it" : "Set it up", false, function () {
+            if (!loaded) return;
+            c.steps.forEach(function (t) { delete state.steps[t.id]; });  // a card always walks its steps again
+            begin(c.steps, 0, home);
+          });
+          go.disabled = !loaded;
+          d.appendChild(go);
         } else if (typeof c.readme === "string" && c.readme.indexOf("https://") === 0) {
           var a = el(doc, "a", "", "How to turn it on");
           a.href = c.readme; a.target = "_blank"; a.rel = "noopener noreferrer";
@@ -308,6 +342,12 @@
       try { perms = await C.use("permissions"); } catch (e) { perms = null; }
     }
     state = await loadState(db);
+    // a Mac-side step the doctor no longer sees as ok is not done, whatever was saved before
+    ess.concat.apply(ess, cards.map(function (c) { return c.steps || []; })).forEach(function (t) {
+      if (t.kind === "mac" && t.status !== "ok" && state.steps[t.id] === "done") delete state.steps[t.id];
+    });
+    loaded = true;
+    drawCards();
     if (!state.kind) return pick();
     var i = nextIndex(ess, state.steps, 0);
     if (i >= ess.length) return ready();
