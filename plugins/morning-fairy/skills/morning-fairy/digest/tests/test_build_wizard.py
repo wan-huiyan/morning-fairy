@@ -37,6 +37,13 @@ class Steps(unittest.TestCase):
         s = {x["id"]: x for x in bw.wizard_steps(DOCTOR, dict(CONN, slack=None))["essentials"]}
         self.assertIsNone(s["slack"]["server"])
 
+    def test_your_home_folder_shows_as_a_tilde(self):
+        home = str(Path.home())
+        doctor = {"checks": [{"group": "core", "name": "Data folder", "status": "ok", "detail": home + "/.morning-fairy",
+                              "fix": "mkdir " + home + "/.morning-fairy"}]}
+        s = bw.wizard_steps(doctor, CONN)["essentials"][0]
+        self.assertEqual((s["detail"], s["fix"]), ("~/.morning-fairy", "mkdir ~/.morning-fairy"))
+
     def test_a_missing_doctor_check_reads_as_missing_not_ok(self):
         s = {x["id"]: x for x in bw.wizard_steps({"checks": []}, CONN)["essentials"]}
         self.assertEqual(s["folder"]["status"], "missing")

@@ -39,7 +39,9 @@ def _check(doctor, name):
     c = next((c for c in (doctor or {}).get("checks") or [] if isinstance(c, dict) and c.get("name") == name), None)
     if c is None:
         return {"status": "missing", "detail": "not checked", "fix": "say \"recheck my setup\" to Claude"}
-    return {"status": str(c.get("status") or "missing"), "detail": str(c.get("detail") or ""), "fix": str(c.get("fix") or "")}
+    home = str(Path.home())  # the page may be shared: show ~ rather than your user name
+    tidy = lambda v: str(v or "").replace(home, "~")  # noqa: E731
+    return {"status": str(c.get("status") or "missing"), "detail": tidy(c.get("detail")), "fix": tidy(c.get("fix"))}
 
 
 def _mac(sid, title, doctor, name):
