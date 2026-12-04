@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.29.0
+version: 1.30.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -312,7 +312,8 @@ zero. Copy the example, edit it for your own work, and the step turns on:
 cp <skill>/digest/clients.example.json <home>/clients.json
 ```
 
-With it in place, the run proposes the hours for the **last seven days up to yesterday** — never
+With it in place (and, with `tempo_api` on, after `tempo_day.py --site <site> sync <today>`: see "A billable item
+that rolls every month"), the run proposes the hours for the **last seven days up to yesterday** — never
 today, never a single day, because the point is to catch the days that were missed.
 
 ```bash
@@ -438,6 +439,17 @@ Optional: `"host": "api.eu.tempo.io"` for EU-hosted Tempo, and `"python": "/usr/
 makes other Pythons fail with `CERTIFICATE_VERIFY_FAILED`. A malformed block keeps the browser route. Billable stays
 the work item's own Tempo setting: the script never sends it, and the session reports a billable row that comes
 back with 0 billable minutes. Fill Tempo still uses the browser.
+
+**A billable item that rolls every month (1.30.0, with `tempo_api` on).** Some clients open one billable work item
+per month ("December 2026 Support - ...") and close the old one, and Tempo then refuses time on it with a 403. The
+items are often all created ahead of time and their keys need not follow the calendar, so "the newest" or "the next
+number" is the wrong one. Instead, `tempo_day.py add` checks the work item's title: when it starts with a month and
+year that are not the worklog's own, the script logs on the same project's item titled for the worklog's month and
+prints `MOVED`; with no such item, or two, it stops and logs nothing. Items not titled after a month never move.
+At the start of every brief, run `tempo_day.py --site <site> sync <today>`: it points every month-titled item in
+clients.json `work_items` at this month (keeping a `.bak-<date>-before-month-sync` copy) and prints `OK <key>` or
+`SWITCHED <old> -> <new>`. On SWITCHED, say so in one line at the top of the brief; on STOP, put its message there and
+propose no rows on that item until you have looked.
 
 **Calendar meetings are one entry each, at their calendar time.** Propose each meeting as its own
 entry with `"start"` set to its calendar start (`"HH:MM"`, local) and `minutes` to its calendar
