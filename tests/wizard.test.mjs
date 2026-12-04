@@ -1,0 +1,81 @@
+// tests/wizard.test.mjs: the setup wizard's page logic, run without a browser.
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SRC = readFileSync(resolve(ROOT, "plugins/morning-fairy/skills/morning-fairy/digest/wizard.js"), "utf8");
+function load() {
+  // Run in this realm (not a fresh context) so strict deepEqual sees the same Object.prototype.
+  vm.runInThisContext(SRC);
+  return globalThis.MFWizard;
+}
+const W = load();
+const fail = (code) => ({ code, message: "x" });
+
+describe("outcomeFor", () => {
+  it("maps each error code to what the mascot says", () => {
+    assert.equal(W.outcomeFor(null), "ok");
+    assert.equal(W.outcomeFor(fail("server_not_connected")), "connect");
+    assert.equal(W.outcomeFor(fail("server_not_found")), "connect");
+    assert.equal(W.outcomeFor(fail("needs_reauth")), "reconnect");
+    assert.equal(W.outcomeFor(fail("not_in_manifest")), "allow");
+    assert.equal(W.outcomeFor(fail("approval_required")), "allow");
+    assert.equal(W.outcomeFor(fail("selection_required")), "choose");
+    for (const c of ["tool_error", "server_unavailable", "upstream_error", "blocked_by_policy", "brand_new_code"])
+      assert.equal(W.outcomeFor(fail(c)), "failed", c);
+  });
+});
+
+describe("checkStep", () => {
+  const step = { id: "gmail", server: "Gmail", tool: "list_labels", input: {} };
+  it("ok when the call resolves, and never shows the payload", async () => {
+    const r = await W.checkStep({ callTool: async () => ({ payload: { labels: [{ name: "secret" }] } }) }, step);
+    assert.deepEqual(r, { outcome: "ok" });
+  });
+  it("connect when the user has no such connector (no server name)", async () => {
+    assert.equal((await W.checkStep({ callTool: async () => { throw new Error("not called"); } }, { ...step, server: null })).outcome, "connect");
+  });
+  it("connect when the page cannot reach connectors at all", async () => {
+    assert.equal((await W.checkStep(null, step)).outcome, "connect");
+  });
+  it("failed keeps the message, never rejects", async () => {
+    const r = await W.checkStep({ callTool: async () => { throw fail("tool_error"); } }, step);
+    assert.equal(r.outcome, "failed");
+    assert.equal(r.message, "x");
+  });
+  it("Atlassian lists the sites it reaches, in either payload shape", async () => {
+    const a = { id: "tempo-atlassian", server: "Atlassian MCP", tool: "getAccessibleAtlassianResources", input: {} };
+    const v2 = { payload: { data: { resources: [{ url: "https://acme.atlassian.net" }] } } };
+    const v1 = { payload: [{ url: "https://acme-eu.atlassian.net" }] };
+    assert.deepEqual((await W.checkStep({ callTool: async () => v2 }, a)).sites, ["https://acme.atlassian.net"]);
+    assert.deepEqual((await W.checkStep({ callTool: async () => v1 }, a)).sites, ["https://acme-eu.atlassian.net"]);
+  });
+});
+
+describe("nextIndex and the store", () => {
+  const steps = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("skips done and skipped steps", () => {
+    assert.equal(W.nextIndex(steps, { a: "done", b: "skipped" }, 0), 2);
+    assert.equal(W.nextIndex(steps, { a: "done", b: "done", c: "done" }, 0), 3);
+  });
+  it("saves and loads the pick and step states", async () => {
+    let saved = null;
+    const db = { doc: (p) => ({ get: async () => ({ exists: !!saved, data: () => saved }), set: async (o) => { assert.equal(p, "setup/state"); saved = o; } }) };
+    await W.saveState(db, { kind: "nib", steps: { folder: "done" } });
+    assert.deepEqual(await W.loadState(db), { kind: "nib", steps: { folder: "done" } });
+  });
+  it("works with no store, and with a store that refuses", async () => {
+    assert.deepEqual(await W.loadState(null), { kind: null, steps: {} });
+    const bad = { doc: () => ({ get: async () => { throw fail("not_granted"); }, set: async () => { throw fail("not_granted"); } }) };
+    assert.deepEqual(await W.loadState(bad), { kind: null, steps: {} });
+    await W.saveState(bad, { kind: "pip", steps: {} });
+  });
+  it("drops a stored kind that is not a drawn mascot", async () => {
+    const db = { doc: () => ({ get: async () => ({ exists: true, data: () => ({ kind: "<img>", steps: { a: "done", b: 7 } }) }) }) };
+    assert.deepEqual(await W.loadState(db), { kind: null, steps: { a: "done" } });
+  });
+});
