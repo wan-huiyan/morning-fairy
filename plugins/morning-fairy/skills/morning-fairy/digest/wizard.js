@@ -100,6 +100,22 @@
     try { await db.doc(PROJECTS_DOC).set({ projects: cleanProjects(list) }); return true; } catch (e) { return false; }
   }
 
+  // ---- the hill: five signposts on a path to your brief's house; the sun rises with each step done ----
+  var HILL = { W: 640, H: 210 };
+  function ground(x) { return 158 + 9 * Math.sin(x / HILL.W * Math.PI * 1.7 + 0.5); }
+  function back(x) { return 136 + 14 * Math.sin(x / HILL.W * Math.PI * 2.3 + 2); }
+  function signX(i) { return 70 + i * 112; }
+  function sunAt(f) {  // f = share of the essentials done, 0..1: low on the left at dawn, high over the hill by the end
+    var t = Math.max(0, Math.min(1, f));
+    if (t === 0) return { x: 22, y: 138 };  // dawn: peeking over the hill's left edge
+    return { x: Math.round(40 + t * 260), y: Math.round(62 - t * 30) };  // then above the signposts, climbing
+  }
+  function line(fn, a, b, step) {
+    var d = "";
+    for (var x = a; x <= b; x += step) d += (d ? "L" : "M") + x.toFixed(0) + " " + fn(x).toFixed(1);
+    return d;
+  }
+
   // ---- the screens (Task 3). Everything from the data block or a connector is set with textContent. ----
 
   var NAMES = { ticket: "Ticket", nib: "Nib", pip: "Pip" };
@@ -109,8 +125,8 @@
     calendar: { scene: "scene-calendar", say: "Your calendar tells me the shape of your day: meetings, gaps, the busy bits." },
     gmail: { scene: "scene-mail", say: "Email tells me what is waiting on you. I only ever read; I never send anything." },
     slack: { scene: "scene-chat", say: "Slack shows me the threads you are part of. Skip this if your team doesn't use it." },
-    projects: { scene: "scene-projects", say: "Last one: a short list of your projects, so I know which work is which.",
-                ok: "Your projects are set up.", todo: "Say “set up my projects” to Claude and it drafts the list with you." },
+    projects: { scene: "scene-projects", say: "Last one: which projects do you work on? Then I know which work is which.",
+                ok: "Your projects are set up." },
     "tempo-tokens": { scene: "scene-projects", say: "Tempo needs two tokens saved on your Mac: one from Tempo, one from Jira.",
                       ok: "Your tokens are saved.", todo: "Follow the hidden-paste steps in the README's Tempo section, so no token ever goes through a chat." },
     "tempo-atlassian": { scene: "scene-plug", say: "The Atlassian connector lets me read your Jira work items." },
@@ -174,6 +190,7 @@
     var walker = null;
     var busy = false;  // one step change at a time: a double click must not skip a step
     var loaded = false;  // cards stay inert until the saved progress is read
+    var projectsSaved = false, celebrated = false;
 
     function show(name) {
       Object.keys(screens).forEach(function (k) { screens[k].hidden = k !== name; });
@@ -182,25 +199,118 @@
     function mascot(mood, cls, label) { return svgUse(doc, "w-" + (state.kind || "ticket") + "-" + mood, cls, label); }
     function save() { return saveState(db, state); }
 
+    var NS = "http://www.w3.org/2000/svg";
+    var hill = doc.getElementById("hill"), sun = null, signs = [], house = null;
+    function svgEl(tag, attrs, parent) {
+      var e = doc.createElementNS(NS, tag);
+      Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+      if (parent) parent.appendChild(e);
+      return e;
+    }
+    function buildHill() {  // drawn once; drawTrail only moves the sun, the walker and the sign states
+      if (!hill) return;
+      var seed = 7, rnd = function (a, b) { seed = (seed * 9301 + 49297) % 233280; return a + (b - a) * seed / 233280; };
+      var stars = svgEl("g", { "class": "stars" }, hill);
+      for (var i = 0; i < 24; i++) svgEl("circle", { cx: rnd(8, 632).toFixed(0), cy: rnd(6, 110).toFixed(0), r: rnd(0.6, 1.6).toFixed(1), opacity: rnd(0.3, 0.8).toFixed(2) }, stars);
+      [[420, 12, 1, "a"], [540, 46, 0.7, "b"]].forEach(function (c) {
+        var g = svgEl("g", { "class": "drift " + c[3] }, hill);
+        svgEl("path", { "class": "cloud", transform: "translate(" + c[0] + " " + c[1] + ") scale(" + c[2] + ")",
+                        d: "M8 30C-2 30-2 16 9 16 9 6 22 2 28 10 32 0 50 2 50 14 60 12 64 30 54 30Z" }, g);
+      });
+      sun = svgEl("g", { id: "sun" }, hill);
+      svgEl("path", { "class": "rays", d: "M0-36v-9M0 36v9M-36 0h-9M36 0h9M-25-25l-6-6M25 25l6 6M-25 25l-6 6M25-25l6-6" }, svgEl("g", {}, sun));
+      svgEl("circle", { "class": "c", r: 22 }, sun);
+      svgEl("path", { "class": "face", d: "M-8-3v3M8-3v3M-6 7q6 5 12 0" }, sun);
+      svgEl("circle", { cx: -13, cy: 5, r: 3, fill: "#f39aa8", opacity: ".7" }, sun);
+      svgEl("circle", { cx: 13, cy: 5, r: 3, fill: "#f39aa8", opacity: ".7" }, sun);
+      svgEl("path", { "class": "hill2", d: line(back, -10, 650, 10) + "L650 " + HILL.H + "L-10 " + HILL.H + "Z" }, hill);
+      svgEl("path", { "class": "hill", d: line(ground, -10, 650, 10) + "L650 " + HILL.H + "L-10 " + HILL.H + "Z" }, hill);
+      var hatch = "";
+      for (var k = 0; k < 18; k++) { var hx = rnd(10, 630), hy = ground(hx) + rnd(16, 40); hatch += "M" + hx.toFixed(0) + " " + hy.toFixed(0) + "l-6 7"; }
+      svgEl("path", { "class": "hatch", d: hatch }, hill);
+      svgEl("path", { "class": "path", d: line(function (x) { return ground(x) - 3; }, 40, 600, 8) }, hill);
+      var ff = svgEl("g", { "class": "ff" }, hill);
+      for (var f = 0; f < 8; f++) svgEl("circle", { cx: rnd(20, 620).toFixed(0), cy: rnd(120, 200).toFixed(0), r: "2.2", style: "animation-delay:" + (-f * 0.7) + "s" }, ff);
+      var hxp = 604, hyp = ground(hxp) - 2;
+      house = svgEl("g", { "class": "house", transform: "translate(" + hxp + " " + hyp.toFixed(1) + ")" }, hill);
+      svgEl("path", { d: "M-20 0V-28L0-46 20-28V0Z" }, house);
+      svgEl("path", { d: "M-24-25L0-49 24-25", fill: "none" }, house);
+      svgEl("path", { d: "M8-40V-50H14V-34" }, house);
+      svgEl("rect", { "class": "win", x: -8, y: -24, width: 11, height: 11, rx: 2 }, house);
+      svgEl("path", { "class": "smoke", d: "M11-54q-5-6 0-12" }, house);
+      var lbl = svgEl("text", { "class": "houselabel", x: hxp, y: (hyp + 24).toFixed(0) }, hill);
+      lbl.textContent = "your brief";
+      signs = ess.map(function (st, i) {
+        var x = signX(i), y = ground(x) - 3, g = svgEl("g", { "class": "sign" }, hill);
+        svgEl("line", { "class": "post", x1: x, y1: y, x2: x, y2: y - 30 }, g);
+        svgEl("rect", { "class": "board", x: x - 17, y: y - 50, width: 34, height: 23, rx: 4, transform: "rotate(" + (i % 2 ? 3 : -3) + " " + x + " " + (y - 38) + ")" }, g);
+        var t = svgEl("text", { x: x, y: y - 33 }, g);
+        var tick = svgEl("path", { "class": "tick", d: "M" + (x - 7) + " " + (y - 39) + "l5 5 9-10" }, g);
+        return { g: g, t: t, tick: tick, i: i };
+      });
+    }
     function drawTrail() {
       trail.textContent = "";
       var here = flow && flow.steps === ess ? flow.i : (nextIndex(ess, state.steps, 0));
+      var doneCount = 0;
       ess.forEach(function (s, i) {
-        var li = el(doc, "li", state.steps[s.id] === "done" || state.steps[s.id] === "skipped" ? "done" : (i === here ? "here" : ""),
-                    state.steps[s.id] ? "✓" : String(i + 1));
-        li.title = s.title;
-        li.setAttribute("aria-label", s.title + (state.steps[s.id] ? " (done)" : ""));
+        var finished = state.steps[s.id] === "done" || state.steps[s.id] === "skipped";
+        if (finished) doneCount++;
+        var li = el(doc, "li", "", s.title + (finished ? " (done)" : i === here ? " (now)" : ""));
         trail.appendChild(li);
+        var sg = signs[i];
+        if (sg) {
+          sg.g.setAttribute("class", "sign" + (finished ? " done" : i === here ? " here" : ""));
+          sg.t.textContent = finished ? "" : String(i + 1);
+          sg.tick.style.display = finished ? "" : "none";
+        }
       });
-      if (!state.kind) return;
-      // one walker, kept between redraws so its move along the trail animates
-      if (!walker || walker.dataset.kind !== state.kind) {
+      var all = doneCount >= ess.length;
+      if (sun) { var p = sunAt(doneCount / ess.length); sun.style.transform = "translate(" + p.x + "px," + p.y + "px)"; }
+      if (house) house.setAttribute("class", "house" + (all ? " lit" : ""));
+      if (!state.kind || !hill) return;
+      // one walker, kept between redraws so its walk along the path animates
+      if (!walker || walker.getAttribute("data-kind") !== state.kind) {
         if (walker) walker.remove();
-        walker = mascot("calm", "walker", null);
-        walker.dataset.kind = state.kind;
-        trail.parentNode.insertBefore(walker, trail);
+        walker = svgEl("g", { id: "walker", "data-kind": state.kind }, hill);
+        svgEl("use", { href: "#w-" + state.kind + "-calm", x: -22, y: -44, width: 44, height: 44 }, walker);
       }
-      walker.style.transform = "translateX(" + (Math.min(here, ess.length - 1) * 36 - 3) + "px)";
+      var wx = all || here >= ess.length ? 568 : signX(here) + 24, wy = ground(wx) - 2;
+      var was = walker.style.transform, now = "translate(" + wx.toFixed(0) + "px," + wy.toFixed(1) + "px)";
+      if (was && was !== now) replay(walker, "walking");
+      walker.style.transform = now;
+    }
+    function setWalkerMood(mood) {
+      if (walker && walker.firstChild) walker.firstChild.setAttribute("href", "#w-" + state.kind + "-" + mood);
+    }
+    function burst(anchor, n) {  // petals and pollen from the mascot, once
+      var reduce = doc.defaultView && doc.defaultView.matchMedia && doc.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce || !anchor || !anchor.getBoundingClientRect) return;
+      var r = anchor.getBoundingClientRect(), host = doc.body;
+      for (var i = 0; i < n; i++) {
+        var d = el(doc, "span", "burst" + (i % 3 === 0 ? " g" : ""));
+        var a = Math.PI * 2 * i / n + (i % 2) * 0.3, dist = 60 + (i * 37) % 70;
+        d.style.left = (r.left + r.width / 2 + (doc.defaultView.scrollX || 0)) + "px";
+        d.style.top = (r.top + r.height / 3 + (doc.defaultView.scrollY || 0)) + "px";
+        d.style.setProperty("--dx", (Math.cos(a) * dist).toFixed(0) + "px");
+        d.style.setProperty("--dy", (Math.sin(a) * dist - 30).toFixed(0) + "px");
+        d.style.animationDelay = ((i % 4) * 30) + "ms";
+        d.addEventListener("animationend", function () { this.remove(); });
+        host.appendChild(d);
+      }
+    }
+    function petals() {
+      var box = doc.getElementById("petals");
+      if (!box) return;
+      for (var i = 0; i < 9; i++) {
+        var pe = el(doc, "span", "petal");
+        pe.style.left = ((i * 37 + 11) % 100) + "%";
+        pe.style.animationDuration = (13 + (i * 7) % 9) + "s";
+        pe.style.animationDelay = (-(i * 2.3)) + "s";
+        pe.style.setProperty("--sway", ((i % 2 ? 1 : -1) * (30 + (i * 13) % 50)) + "px");
+        pe.style.transform = "scale(" + (0.7 + (i % 3) * 0.2) + ")";
+        box.appendChild(pe);
+      }
     }
 
     function pick() {
@@ -210,7 +320,7 @@
       var row = el(doc, "div", "picks");
       data.kinds.forEach(function (k) {
         var b = button(doc, "", false, async function () {
-          state.kind = k; await save();
+          state.kind = k; await save(); drawTrail();
           Array.prototype.forEach.call(row.children, function (c) {
             c.setAttribute("aria-pressed", "false");
             c.replaceChild(svgUse(doc, "w-" + c.dataset.kind + "-calm", null, NAMES[c.dataset.kind]), c.firstChild);
@@ -251,6 +361,71 @@
       return nextIndex(ess, state.steps, 0) < ess.length ? begin(ess, 0, ready) : ready();
     }
 
+    function copyButton(text) {  // copies a sentence for Claude; where the page may not copy, the sentence is selectable
+      var b = button(doc, "Copy", false, async function () {
+        try { await doc.defaultView.navigator.clipboard.writeText(text); b.textContent = "Copied ✓"; }
+        catch (e) { b.textContent = "Select it and copy"; }
+      });
+      return b;
+    }
+    function projectsForm(bubble, status, btns, face, cheer) {
+      face("calm");
+      var form = el(doc, "div", "proj");
+      var rows = el(doc, "div", "proj");
+      var n = 0;
+      function addRow(p) {
+        n++;
+        var r = el(doc, "div", "prow");
+        var name = el(doc, "input"); name.type = "text"; name.maxLength = 40; name.placeholder = "Project, e.g. Acme";
+        name.setAttribute("aria-label", "Project name"); name.value = (p && p.name) || "";
+        var fw = el(doc, "input", "fw"); fw.type = "text"; fw.placeholder = "Folder words, e.g. acme-api, acme-web";
+        fw.setAttribute("aria-label", "Folder words for this project (optional)"); fw.value = p && p.folders ? p.folders.join(", ") : "";
+        var x = button(doc, "✕", false, function () { r.remove(); if (!rows.children.length) addRow(null); });
+        x.setAttribute("aria-label", "Remove this project");
+        r.appendChild(name); r.appendChild(fw); r.appendChild(x);
+        rows.appendChild(r);
+        return name;
+      }
+      function read() {
+        return Array.prototype.map.call(rows.children, function (r) {
+          var i = r.getElementsByTagName("input");
+          return { name: i[0].value, folders: splitFolders(i[1].value) };
+        });
+      }
+      form.appendChild(el(doc, "p", "hint muted", "Folder words are bits of your project folders’ names, so I can tell which Claude work belongs where. Leave them blank if you’re not sure."));
+      form.appendChild(rows);
+      var more = button(doc, "+ Add another project", false, function () { addRow(null).focus(); });
+      more.className = "link";
+      form.appendChild(more);
+      bubble.appendChild(form);
+      var alt = el(doc, "p", "hint muted", "Rather talk it through? Say ");
+      alt.appendChild(el(doc, "code", "", "set up my projects"));
+      alt.appendChild(doc.createTextNode(" to Claude. "));
+      alt.appendChild(copyButton("set up my projects"));
+      bubble.appendChild(alt);
+      loadProjects(db).then(function (saved) {
+        if (rows.children.length) return;
+        (saved.length ? saved : [null]).forEach(addRow);
+      });
+      var go = button(doc, "Save my projects", true, async function () {
+        var list = cleanProjects(read());
+        if (!list.length) { face("sweat"); status.className = "status bad"; status.textContent = "Type at least one project name."; return; }
+        go.disabled = true;
+        var ok = await saveProjects(db, list);
+        go.disabled = false;
+        if (!ok) {
+          face("sweat"); status.className = "status bad";
+          status.textContent = "I couldn’t keep them on this page. Say “set up my projects” to Claude instead.";
+          return;
+        }
+        projectsSaved = true;
+        form.remove(); alt.remove();
+        cheer("✓ Saved " + list.length + (list.length === 1 ? " project" : " projects") + ". Next time you say “recheck my setup”, Claude writes them into your settings.", true);
+      });
+      btns.appendChild(go);
+      btns.appendChild(button(doc, "Skip for now", false, function () { advance("skipped"); }));
+    }
+
     function step() {
       if (flow.i >= flow.steps.length) { var d = flow.done; flow = null; drawTrail(); return d(); }
       var s = flow.steps[flow.i], copy = COPY[s.id] || {}, scr = screens.step;
@@ -265,7 +440,7 @@
       var guide = mascot("calm", "guide", NAMES[state.kind] || "Your guide");
       stage.appendChild(guide);
       var bubble = el(doc, "div", "bubble");
-      bubble.appendChild(el(doc, "p", "", copy.say || ""));
+      bubble.appendChild(el(doc, "p", "say", copy.say || ""));
       var status = el(doc, "p", "status", "");
       status.setAttribute("role", "status");
       bubble.appendChild(status);
@@ -273,16 +448,23 @@
       scr.appendChild(stage);
       var btns = el(doc, "div", "btns");
       scr.appendChild(btns);
-      function face(mood) { var g = mascot(mood, "guide", NAMES[state.kind] || "Your guide"); stage.replaceChild(g, stage.firstChild); return g; }
+      function face(mood) {
+        var g = mascot(mood, "guide", NAMES[state.kind] || "Your guide"); stage.replaceChild(g, stage.firstChild);
+        setWalkerMood(mood === "sweat" ? "sweat" : mood === "happy" ? "happy" : "calm");
+        return g;
+      }
       function cheer(text, keep) {
         status.className = "status ok"; status.textContent = text;
-        if (keep) { state.steps[s.id] = "done"; save(); }  // a passed live check counts even if the page closes now
+        if (keep) { state.steps[s.id] = "done"; save(); drawTrail(); }  // a passed check counts even if the page closes now
         var g = face("happy"); replay(g, "hop"); stage.classList.add("spark");
+        if (walker) replay(walker.firstChild, "hop");
         btns.textContent = "";
         btns.appendChild(button(doc, "Next", true, function () { advance("done"); }));
       }
 
-      if (s.kind === "mac") {
+      if (s.id === "projects" && s.status !== "ok") {
+        projectsForm(bubble, status, btns, face, cheer);
+      } else if (s.kind === "mac") {
         if (s.status === "ok") cheer("✓ " + (copy.ok || "Done."));
         else {
           face("sweat");
@@ -333,10 +515,17 @@
       var g = mascot("starry", "guide", NAMES[state.kind] || "Your guide");
       stage.appendChild(g);
       var bubble = el(doc, "div", "bubble");
-      bubble.appendChild(el(doc, "h2", "", "You’re all set!"));
+      bubble.appendChild(el(doc, "p", "say", "You’re all set!"));
       var p = el(doc, "p", "", "Say ");
       p.appendChild(el(doc, "code", "", "make my first brief"));
       p.appendChild(doc.createTextNode(" to Claude, and I’ll draw your first morning."));
+      var projStep = ess.filter(function (t) { return t.id === "projects"; })[0];
+      if (projectsSaved && projStep && projStep.status !== "ok") {
+        var q = el(doc, "p", "hint", "First say ");
+        q.appendChild(el(doc, "code", "", "recheck my setup"));
+        q.appendChild(doc.createTextNode(", so Claude writes in the projects you typed."));
+        bubble.appendChild(q);
+      }
       bubble.appendChild(p);
       stage.appendChild(bubble);
       s.appendChild(stage);
@@ -345,6 +534,8 @@
       s.appendChild(btns);
       show("ready");
       replay(g, "hop");
+      setWalkerMood("starry");
+      if (!celebrated) { celebrated = true; burst(g, 22); }
       drawCards();
     }
 
@@ -374,6 +565,11 @@
     }
 
     // first paint without any capability, then light up
+    buildHill();
+    drawTrail();
+    petals();
+    var title = doc.title;
+    doc.addEventListener("visibilitychange", function () { doc.title = doc.hidden ? "come back, nearly there!" : title; });
     drawCards();
     if (C) {
       try { mcp = await C.use("mcp"); } catch (e) { mcp = null; }
@@ -381,9 +577,10 @@
       try { perms = await C.use("permissions"); } catch (e) { perms = null; }
     }
     state = await loadState(db);
+    projectsSaved = (await loadProjects(db)).length > 0;
     // a Mac-side step the doctor no longer sees as ok is not done, whatever was saved before
     ess.concat.apply(ess, cards.map(function (c) { return c.steps || []; })).forEach(function (t) {
-      if (t.kind === "mac" && t.status !== "ok" && state.steps[t.id] === "done") delete state.steps[t.id];
+      if (t.kind === "mac" && t.status !== "ok" && state.steps[t.id] === "done" && !(t.id === "projects" && projectsSaved)) delete state.steps[t.id];
     });
     loaded = true;
     drawCards();
@@ -396,6 +593,6 @@
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
                           nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
                           cleanProjects: cleanProjects, splitFolders: splitFolders, loadProjects: loadProjects,
-                          saveProjects: saveProjects };
+                          saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt };
   if (typeof document !== "undefined") start(document);
 })();

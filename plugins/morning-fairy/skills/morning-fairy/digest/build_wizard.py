@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 README = "https://github.com/wan-huiyan/morning-fairy#"
 
 # (step id, title, doctor check name) for the steps checked on the Mac
-MAC = {"folder": ("Your data folder", "Data folder"), "projects": ("Your projects (clients.json)", "clients.json")}
+MAC = {"folder": ("Your data folder", "Data folder"), "projects": ("Your projects", "clients.json")}
 # (step id, title, connectors key, tool, input, skippable) for the steps checked live on the page
 LIVE = {"calendar": ("Google Calendar", "calendar", "list_calendars", {"pageSize": 1}, False),
         "gmail": ("Gmail", "gmail", "list_labels", {}, False),
@@ -186,48 +186,116 @@ SCENES = ('<svg width="0" height="0" style="position:absolute" aria-hidden="true
           '</defs></svg>')
 
 CSS = """
-:root{--bg:#f7f4ee;--card:#fffdf9;--ink:#24212b;--muted:#6b6676;--line:#e4ded3;--accent:#6c5ce7;--accent-ink:#fff;
---ok:#2f9e6e;--warn:#c27a12;--soft:#efeafc;--ease:cubic-bezier(.2,.8,.2,1)}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#17151c;--card:#211e28;--ink:#f1eef6;
---muted:#a9a3b6;--line:#353040;--accent:#a497ff;--accent-ink:#17151c;--ok:#5cc79a;--warn:#e3a54b;--soft:#2c2740;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#17151c;--card:#211e28;--ink:#f1eef6;--muted:#a9a3b6;--line:#353040;--accent:#a497ff;
---accent-ink:#17151c;--ok:#5cc79a;--warn:#e3a54b;--soft:#2c2740;color-scheme:dark}
+/* the brief's garden world: paper, ink lines, a hill with a path, a sun that rises as you go */
+:root{--bg:#f6efe1;--dots:rgba(70,50,20,.08);--card:#fffaf0;--ink:#2d2a32;--muted:#685f52;--chip:#efe4cf;--accent:#c4572d;
+--on:#fffaf0;--ok:#39703c;--warn:#a5531f;--hill:#cfe0b5;--hill2:#e3ebcf;--sun:#f6c453;--petal:#ea8fae;--win:#f6c453;
+--shadow:3px 4px 0 rgba(45,42,50,.16);--ease:cubic-bezier(.2,.8,.2,1);--hand:"Caveat","Bradley Hand","Segoe Script",cursive;
+--display:"Fraunces",Georgia,serif}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#132220;--dots:rgba(255,240,200,.05);--card:#1b2d2a;
+--ink:#ece6d3;--muted:#b3ae98;--chip:#22382f;--accent:#f4a261;--on:#132220;--ok:#8fbf7f;--warn:#f4a261;--hill:#24423a;
+--hill2:#1b332e;--sun:#f1d27a;--petal:#f2a7c0;--win:#ffd36b;--shadow:3px 4px 0 rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#132220;--dots:rgba(255,240,200,.05);--card:#1b2d2a;--ink:#ece6d3;--muted:#b3ae98;--chip:#22382f;
+--accent:#f4a261;--on:#132220;--ok:#8fbf7f;--warn:#f4a261;--hill:#24423a;--hill2:#1b332e;--sun:#f1d27a;--petal:#f2a7c0;
+--win:#ffd36b;--shadow:3px 4px 0 rgba(0,0,0,.35);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.wiz{max-width:640px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));
-padding-right:max(16px,env(safe-area-inset-right,0px))}
-h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.2rem;margin:0}
+body{margin:0;background:radial-gradient(var(--dots) 1px,transparent 1.6px) 0 0/8px 8px,var(--bg);color:var(--ink);
+font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:hidden}
+.wiz{max-width:680px;margin:0 auto;padding-block:18px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));
+padding-right:max(16px,env(safe-area-inset-right,0px));position:relative}
+.kicker{font:600 1.3rem/1.1 var(--hand);color:var(--muted);margin:0}
+h1{font:600 clamp(1.9rem,6vw,2.6rem)/1.05 var(--display);margin:2px 0 0;letter-spacing:-.01em}
+h2{font:600 1.45rem/1.15 var(--display);margin:0}
 p{margin:8px 0}.muted{color:var(--muted)}
-#trail{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative}
-#trail li{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;
-font-size:.8rem;color:var(--muted);background:var(--card);transition:background .2s,border-color .2s}
-#trail li.done{background:var(--ok);border-color:var(--ok);color:#fff}
-#trail li.here{border-color:var(--accent);color:var(--accent)}
-.walker{display:block;width:34px;height:34px;margin:0 0 -2px;transition:transform .42s var(--ease)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
-.stage{display:flex;gap:16px;align-items:flex-end}
-.guide{width:84px;height:84px;flex:none}
-.bubble{position:relative;background:var(--soft);border-radius:14px;padding:12px 14px;flex:1;min-width:0}
-.scene{width:100%;max-width:240px;height:auto;color:var(--accent);display:block;margin:4px auto 12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* the hill */
+.world{margin:6px -8px 14px}
+#hill{display:block;width:100%;height:auto;overflow:visible}
+.cloud{fill:var(--card);stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
+.drift{animation:drift 46s linear infinite alternate}.drift.b{animation-duration:62s;animation-delay:-20s}
+@keyframes drift{to{transform:translateX(-40px)}}
+.hill2{fill:var(--hill2);stroke:var(--ink);stroke-width:1.2}
+.hill{fill:var(--hill);stroke:var(--ink);stroke-width:1.8}
+.hatch{fill:none;stroke:var(--ink);stroke-width:1.2;opacity:.35;stroke-linecap:round}
+.path{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:5 7;stroke-linecap:round}
+#sun{transition:transform 1.2s var(--ease)}
+#sun .c{fill:var(--sun);stroke:var(--ink);stroke-width:1.8}
+#sun .rays{fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linecap:round;transform-box:fill-box;transform-origin:center;
+animation:spin 50s linear infinite}
+#sun .face{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round}
+@keyframes spin{to{transform:rotate(360deg)}}
+.stars,.ff{display:none}
+.post{stroke:var(--ink);stroke-width:2.4;stroke-linecap:round}
+.board{fill:var(--card);stroke:var(--ink);stroke-width:1.6}
+.sign text{font:700 17px var(--hand);fill:var(--ink);text-anchor:middle}
+.sign.done .board{fill:var(--hill)}.sign.here .board{stroke:var(--accent);stroke-width:2.4}
+.sign .tick{fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.house path{fill:var(--card);stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}
+.house .win{fill:var(--chip);stroke:var(--ink);stroke-width:1.3;transition:fill .6s}
+.house.lit .win{fill:var(--win)}
+.house .smoke{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;opacity:0}
+.house.lit .smoke{opacity:.6;animation:smoke 4s ease-in-out infinite}
+@keyframes smoke{50%{transform:translate(2px,-3px)}}
+.houselabel{font:600 15px var(--hand);fill:var(--muted);text-anchor:middle}
+#walker{transition:transform .6s var(--ease)}
+#walker.walking use{animation:bob .3s ease-in-out 2}
+@keyframes bob{50%{transform:translateY(-4px)}}
+/* the cards */
+.card{background:var(--card);border:1.8px solid var(--ink);border-radius:18px 10px 16px 12px/12px 16px 10px 18px;
+padding:20px;box-shadow:var(--shadow)}
+.stage{display:flex;gap:12px;align-items:flex-end}
+.guide{width:78px;height:78px;flex:none}
+.bubble{position:relative;background:var(--chip);border:1.6px solid var(--ink);border-radius:16px;padding:12px 16px;flex:1;min-width:0}
+.bubble::before{content:"";position:absolute;left:-9px;bottom:18px;width:14px;height:14px;background:var(--chip);
+border-left:1.6px solid var(--ink);border-bottom:1.6px solid var(--ink);transform:rotate(45deg)}
+.say{font:600 1.5rem/1.2 var(--hand);margin:0 0 6px}
+.scene{width:100%;max-width:200px;height:auto;color:var(--ink);display:block;margin:2px auto 10px}
 .scene path{stroke-dasharray:1;stroke-dashoffset:0}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
-button{font:inherit;border-radius:12px;padding:10px 16px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:600;border-radius:999px;padding:9px 18px;border:1.6px solid var(--ink);background:var(--card);
+color:var(--ink);cursor:pointer;box-shadow:1.5px 1.5px 0 var(--ink)}
+button:active{transform:translate(1px,1px);box-shadow:none}
+button.primary{background:var(--accent);color:var(--on)}
+button.link{border:0;box-shadow:none;background:none;padding:4px 2px;text-decoration:underline;color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .status{font-weight:600}.status.ok{color:var(--ok)}.status.bad{color:var(--warn)}
 .picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-.picks button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 6px}
-.picks button[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+.picks button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 6px;border-radius:18px;
+font:600 1.35rem/1 var(--hand)}
+.picks button[aria-pressed="true"]{background:var(--hill)}
 .picks svg{width:64px;height:64px}
-code{background:var(--soft);padding:2px 6px;border-radius:6px;font-size:.95em;word-break:break-word}
-.fix{font-family:ui-monospace,Menlo,monospace;font-size:.9rem;background:var(--soft);padding:8px 10px;border-radius:8px;
+code{background:var(--card);border:1px dashed var(--muted);padding:1px 6px;border-radius:6px;font-size:.95em;word-break:break-word}
+.fix{font-family:ui-monospace,Menlo,monospace;font-size:.85rem;background:var(--card);padding:8px 10px;border-radius:8px;
 overflow-wrap:anywhere}
-#cards{margin-top:28px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
-#cards h3{grid-column:1/-1;margin:0;font-size:1rem}
-.opt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+/* your projects */
+.proj{display:grid;gap:8px;margin-top:12px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}
+.proj label{font-size:.8rem;color:var(--muted)}
+input{font:inherit;width:100%;min-width:0;padding:8px 10px;border:1.6px solid var(--ink);border-radius:10px;background:var(--card);color:var(--ink)}
+input::placeholder{color:var(--muted);opacity:.8}
+.prow button{padding:4px 10px;box-shadow:none}
+.hint{font-size:.88rem}
+@media (max-width:520px){.prow{grid-template-columns:minmax(0,1fr) auto}.prow .fw{grid-column:1/-1;grid-row:2}
+.stage{display:block}.guide{display:block;width:58px;height:58px;margin:0 0 4px 6px}
+.bubble::before{left:24px;top:-9px;bottom:auto;transform:rotate(135deg)}.say{font-size:1.35rem}
+.scene{max-width:140px}.card{padding:16px}}
+#cards{margin-top:30px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+#cards h3{grid-column:1/-1;margin:0;font:600 1.6rem/1 var(--hand)}
+.opt{background:var(--card);border:1.6px solid var(--ink);border-radius:14px 8px 14px 9px/9px 14px 8px 14px;padding:12px;
+box-shadow:var(--shadow)}
 .opt p{font-size:.9rem}.opt a{color:var(--accent)}
 .sites{margin:6px 0 0;padding-left:18px;font-size:.9rem;overflow-wrap:anywhere}
-/* motion: the step arrives from the side it is heading to; its drawing draws itself; a passed check gets a hop */
+/* petals drifting down the page, and a burst at the end */
+.petals{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.petal{position:absolute;top:-20px;width:10px;height:12px;background:var(--petal);border-radius:80% 0 80% 0;opacity:.75;
+animation:fall linear infinite}
+@keyframes fall{to{transform:translate(var(--sway,40px),110vh) rotate(540deg)}}
+.burst{position:absolute;width:10px;height:12px;background:var(--petal);border-radius:80% 0 80% 0;pointer-events:none;
+animation:burst .9s var(--ease) forwards}
+.burst.g{background:var(--sun)}
+@keyframes burst{to{transform:translate(var(--dx),var(--dy)) rotate(300deg);opacity:0}}
+.wiz>*{position:relative;z-index:1}
+/* motion: the step arrives from the right; its drawing draws itself; a passed check gets a hop and a sparkle */
 .enter{animation:enter .26s var(--ease) both}
 @keyframes enter{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
 .enter .scene path{animation:draw .6s var(--ease) .06s both}
@@ -235,18 +303,31 @@ overflow-wrap:anywhere}
 .hop{animation:hop .36s var(--ease)}
 @keyframes hop{0%,100%{transform:none}45%{transform:translateY(-10px) scale(1.04)}}
 .spark{position:relative}
-.spark::after{content:"\\2726";position:absolute;right:-6px;top:-8px;color:var(--warn);font-size:1.1rem;
-animation:spark .36s var(--ease) both;pointer-events:none}
+.spark::after{content:"\\2726";position:absolute;left:52px;top:-14px;color:var(--sun);font-size:1.4rem;
+-webkit-text-stroke:1px var(--ink);animation:spark .36s var(--ease) both;pointer-events:none}
 @keyframes spark{0%,65%{opacity:0;transform:scale(.4)}85%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1)}}
-@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+/* night: the sun becomes the moon, stars come out, fireflies over the grass */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .stars,:root:not([data-theme="light"]) .ff{display:inline}
+:root:not([data-theme="light"]) #sun .rays{opacity:.3}}
+:root[data-theme="dark"] .stars,:root[data-theme="dark"] .ff{display:inline}:root[data-theme="dark"] #sun .rays{opacity:.3}
+.stars circle{fill:#f6efd8}
+.ff circle{fill:#ffe98a;filter:drop-shadow(0 0 4px #ffd84d);animation:ff 3.4s ease-in-out infinite}
+@keyframes ff{50%{opacity:.2;transform:translateY(-6px)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}.petals{display:none}}
 """
+
+FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+         '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700'
+         '&family=Fraunces:opsz,wght@9..144,600&display=swap">')
 
 # The Artifact tool wraps the page in its own doctype, head and body, so the page starts at its title.
 PAGE = ('<title>Morning fairy setup</title><meta name="claude:viewport-fit-sides" content="cover">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-        '<style>{css}</style>{symbols}{scenes}<main class="wiz">'
-        '<h1>Let&#8217;s set up your morning brief</h1><p class="muted" id="lede">A few small steps. Your mascot checks each one for you.</p>'
-        '<ol id="trail" aria-label="Setup steps"></ol>'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">{fonts}'
+        '<style>{css}</style>{symbols}{scenes}<div class="petals" id="petals" aria-hidden="true"></div><main class="wiz">'
+        '<p class="kicker">a few small steps, and your mascot checks each one</p>'
+        '<h1>Let&#8217;s set up your morning brief</h1>'
+        '<div class="world"><svg id="hill" viewBox="0 0 640 210" aria-hidden="true"></svg></div>'
+        '<ol id="trail" class="sr" aria-label="Setup steps"></ol>'
         '<section id="screen-pick" class="card" hidden></section><section id="screen-step" class="card" hidden></section>'
         '<section id="screen-ready" class="card" hidden></section><section id="cards" aria-label="Optional extras"></section>'
         '</main><script type="application/json" id="wizard-data">{data}</script><script>{js}</script>')
@@ -269,7 +350,7 @@ def data_block(doctor, connectors):
 
 
 def render(doctor, connectors):
-    return PAGE.format(css=CSS, symbols=mascot_symbols(), scenes=SCENES, data=data_block(doctor, connectors),
+    return PAGE.format(fonts=FONTS, css=CSS, symbols=mascot_symbols(), scenes=SCENES, data=data_block(doctor, connectors),
                        js=WIZ_JS.read_text(encoding="utf-8"))
 
 
