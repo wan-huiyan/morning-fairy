@@ -125,12 +125,13 @@ CSS = """
 :root{--bg:#f7f4ee;--card:#fffdf9;--ink:#24212b;--muted:#6b6676;--line:#e4ded3;--accent:#6c5ce7;--accent-ink:#fff;
 --ok:#2f9e6e;--warn:#c27a12;--soft:#efeafc;--ease:cubic-bezier(.2,.8,.2,1)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#17151c;--card:#211e28;--ink:#f1eef6;
---muted:#a9a3b6;--line:#353040;--accent:#a497ff;--accent-ink:#17151c;--ok:#5cc79a;--warn:#e3a54b;--soft:#2c2740}}
+--muted:#a9a3b6;--line:#353040;--accent:#a497ff;--accent-ink:#17151c;--ok:#5cc79a;--warn:#e3a54b;--soft:#2c2740;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#17151c;--card:#211e28;--ink:#f1eef6;--muted:#a9a3b6;--line:#353040;--accent:#a497ff;
---accent-ink:#17151c;--ok:#5cc79a;--warn:#e3a54b;--soft:#2c2740}
+--accent-ink:#17151c;--ok:#5cc79a;--warn:#e3a54b;--soft:#2c2740;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.wiz{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+.wiz{max-width:640px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));
+padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.2rem;margin:0}
 p{margin:8px 0}.muted{color:var(--muted)}
 #trail{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:relative}
@@ -176,14 +177,15 @@ animation:spark .36s var(--ease) both;pointer-events:none}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 """
 
-PAGE = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
-        '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Morning fairy setup</title>'
-        '<style>{css}</style></head><body>{symbols}{scenes}<main class="wiz">'
+# The Artifact tool wraps the page in its own doctype, head and body, so the page starts at its title.
+PAGE = ('<title>Morning fairy setup</title><meta name="claude:viewport-fit-sides" content="cover">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+        '<style>{css}</style>{symbols}{scenes}<main class="wiz">'
         '<h1>Let&#8217;s set up your morning brief</h1><p class="muted" id="lede">A few small steps. Your mascot checks each one for you.</p>'
         '<ol id="trail" aria-label="Setup steps"></ol>'
         '<section id="screen-pick" class="card" hidden></section><section id="screen-step" class="card" hidden></section>'
         '<section id="screen-ready" class="card" hidden></section><section id="cards" aria-label="Optional extras"></section>'
-        '</main><script type="application/json" id="wizard-data">{data}</script><script>{js}</script></body></html>')
+        '</main><script type="application/json" id="wizard-data">{data}</script><script>{js}</script>')
 
 
 def mascot_symbols():

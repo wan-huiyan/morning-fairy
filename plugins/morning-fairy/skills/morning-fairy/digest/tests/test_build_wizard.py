@@ -106,7 +106,7 @@ class Page(unittest.TestCase):
         (d / "doc.json").write_text(json.dumps(DOCTOR))
         (d / "conn.json").write_text(json.dumps(CONN))
         bw.main(["--doctor", str(d / "doc.json"), "--connectors", str(d / "conn.json"), "--out", str(d / "w.html")])
-        self.assertTrue((d / "w.html").read_text().startswith("<!doctype html>"))
+        self.assertTrue((d / "w.html").read_text().startswith("<title>Morning fairy setup</title>"))
 
 
 class SaveLook(unittest.TestCase):
