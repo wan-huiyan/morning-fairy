@@ -67,7 +67,7 @@ it can see.
 | 🐙 **GitHub** | Merged pull requests as evidence for Jira; the live state of anything carried over from yesterday ("to merge" may have merged overnight); Scout searches | The `gh` command-line tool, signed in | Jira drafts; Scout (optional) |
 | ☁️ **Google Cloud** | What BigQuery queries cost this month in each project you work in | `gcloud` and `bq`, signed in | Cloud spend (optional) |
 | 🤖 **Your local Claude Code logs** | The time stamp on every message in the session logs Claude Code keeps on this computer (`~/.claude/projects/`), turned into hours per project. Sessions you run elsewhere (claude.ai, Claude Code on the web, another machine) are not seen | Local files, no connector | Timesheet hours (optional) |
-| ⏱ **Tempo** (the timesheet app inside Jira) | What you have already logged, and, after you approve the hours on the page, logging them | Claude in Chrome, signed in to Tempo ([why the browser](#-timesheet-hours-optional-off-by-default)); an Atlassian connector that reaches your Tempo site writes the worklogs | Timesheet hours (optional) |
+| ⏱ **Tempo** (the timesheet app inside Jira) | What you have already logged, and, after you approve the hours on the page, logging them | Claude in Chrome, signed in to Tempo ([why the browser](#-timesheet-hours-optional-off-by-default)); an Atlassian connector that reaches your Tempo site writes the worklogs. Or, opt-in since 1.29.0, Tempo's own API with a Tempo and a Jira token: Approve and log then needs no browser | Timesheet hours (optional) |
 | 🔭 **The web** | GitHub trending and new skill repos, release notes, AI engineering blogs, Hacker News and Reddit, for ideas that could help your projects | `gh`, web search | Scout (optional) |
 | ✅ **Your Done taps** | What you finished on earlier briefs, so it does not come back as a to-do | `~/.morning-fairy/runs/done.jsonl`, written by the local helper | Automatic |
 
@@ -430,7 +430,8 @@ macOS, the button copies the prompt for you to paste into a Claude session inste
 
 - **The Jira API cannot tell you whether *your* hours are in.** Tempo copies each worklog into Jira under the
   Tempo app's own account, never yours, so asking Jira for "my worklogs" finds nothing, even on a full week.
-  Without a separate Tempo API key, Tempo's own page is the only place that shows what you logged.
+  Without a separate Tempo API key, Tempo's own page is the only place that shows what you logged (with one, see
+  "Approve and log without the browser" below).
 - **Your Atlassian connector may be connected to a different Jira account.** If your tickets live on one Jira
   site and your timesheet on another, the connector can only reach the one it was connected to. The browser
   reaches whichever site you are signed in to, so it does not matter which account the connector holds.
@@ -444,6 +445,29 @@ The session starts as `claude --chrome`, because a Terminal session only gets th
 flag, and it reads your Tempo page in Chrome. So the Claude in Chrome extension must be installed and signed in to
 Tempo. Only the two hours sessions (Fill Tempo and Approve and log) get `--chrome`: sessions started from the Quests board do not, since they can come from mail,
 chat or web finds and should not have your signed-in browser.
+
+**Approve and log without the browser (opt-in, since 1.29.0).** With a Tempo API token, Approve and log reads and
+writes your worklogs through Tempo's own API (`digest/tempo_day.py`) and starts without `--chrome`. Tempo's API lists
+only *your* worklogs, takes the time exactly as Tempo shows it, and has no 10,000-worklog cap on busy admin items. The
+script can list and add, never edit or delete. To turn it on:
+
+1. Make a Tempo token: Tempo > Settings > API Integration > New Token.
+2. Make a Jira API token at <https://id.atlassian.com/manage-profile/security/api-tokens> (classic, or scoped with
+   read:jira-work and read:jira-user). Tempo's API only knows numeric work item ids, so Jira turns keys into ids.
+3. Add the three to `~/.zshrc` yourself, so no token passes through a chat. A hidden paste keeps each one off the
+   screen too:
+
+   ```bash
+   for n in TEMPO_API_TOKEN JIRA_EMAIL JIRA_API_TOKEN; do read -s "v?$n: " && echo && echo "export $n=\"$v\"" >> ~/.zshrc; done; unset v
+   ```
+
+4. Add `"tempo_api": {"jira_site": "your-site.atlassian.net"}` inside `fill_tempo` in `clients.json`. Optional:
+   `"host": "api.eu.tempo.io"` for EU-hosted Tempo, and `"python": "/usr/bin/python3"` if a company proxy makes the
+   script fail with `CERTIFICATE_VERIFY_FAILED` (the Mac's own Python trusts the system certificates).
+5. Check it: `python3 -I <skill>/digest/tempo_day.py --site your-site.atlassian.net list <a recent date>`. `doctor.py`
+   also says whether the three secrets are there, without printing them.
+
+Fill Tempo still reads Tempo in Chrome.
 
 ## Limitations
 

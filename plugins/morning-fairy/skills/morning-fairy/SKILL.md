@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.28.1
+version: 1.29.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -423,6 +423,21 @@ item refuses the write (`WORKLOGS_PER_ISSUE_LIMIT_EXCEEDED`) and that item still
 used to read the day first and to check the cards afterwards. An hours entry in the brief's content may carry a `"desc"` field to
 set the description the page offers; without one it starts from the entry's `"what"`. The helper logs
 nothing to disk.
+
+**Approve and log without the browser (1.29.0, opt-in).** With `"tempo_api": {"jira_site": "your-site.atlassian.net"}`
+inside `fill_tempo`, Approve and log starts `claude --model sonnet` with no `--chrome` and the prompt
+`digest/log_hours_api_prompt.txt`: the session reads the day with `tempo_day.py --site <site> list <date>` and adds each
+worklog with `tempo_day.py --site <site> add <date> HH:MM <minutes> <key> "<description>"`. Tempo's API filters
+worklogs by author, so it shows only yours (the thing Jira's API cannot do); it takes the clock time as Tempo shows
+it, so there is no time-zone offset; and it has no 10,000-worklog cap, so busy admin items log like any other. The
+script has no edit or delete command. It needs three secrets in `~/.zshrc` (it reads the `export` line when the
+session's environment lacks them): `TEMPO_API_TOKEN` (Tempo > Settings > API Integration), `JIRA_EMAIL` and
+`JIRA_API_TOKEN` (classic or scoped; Tempo's API takes numeric work item ids, so Jira maps keys to ids and says who
+you are). A scoped token is refused on the site's own address, so the script retries through `api.atlassian.com`.
+Optional: `"host": "api.eu.tempo.io"` for EU-hosted Tempo, and `"python": "/usr/bin/python3"` when a company proxy
+makes other Pythons fail with `CERTIFICATE_VERIFY_FAILED`. A malformed block keeps the browser route. Billable stays
+the work item's own Tempo setting: the script never sends it, and the session reports a billable row that comes
+back with 0 billable minutes. Fill Tempo still uses the browser.
 
 **Calendar meetings are one entry each, at their calendar time.** Propose each meeting as its own
 entry with `"start"` set to its calendar start (`"HH:MM"`, local) and `minutes` to its calendar

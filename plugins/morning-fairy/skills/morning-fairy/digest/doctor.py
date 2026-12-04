@@ -13,6 +13,7 @@ through each. Exit code 1 when a core check fails, else 0.
 import json
 import os
 import platform
+import re
 import shlex
 import shutil
 import socket
@@ -128,6 +129,17 @@ def check_settings(name, purpose, needed_key, home, code_dir):
     return item("optional", name, OK, str(path))
 
 
+def secret_present(name, zshrc=None):
+    """Whether a secret is set, in the environment or as an `export NAME=...` line in ~/.zshrc. Never reads it out."""
+    if os.environ.get(name, "").strip():
+        return True
+    try:
+        text = (zshrc or Path.home() / ".zshrc").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    return re.search(rf'^\s*export\s+{name}=["\']?[^"\'\s]+', text, re.M) is not None
+
+
 def check_tempo(home, code_dir):
     """Tempo needs a "fill_tempo" block in clients.json and Chrome (with the Claude in Chrome extension)."""
     for p in (home / "clients.json", code_dir / "clients.json"):
@@ -142,6 +154,17 @@ def check_tempo(home, code_dir):
     if not isinstance(block, dict) or not str(block.get("tempo_url", "")).strip():
         return item("optional", "Tempo buttons", OFF, "off: clients.json has no \"fill_tempo\" block with a tempo_url",
                     "Add the fill_tempo block from clients.example.json.")
+    api = block.get("tempo_api")
+    if api is not None and not (isinstance(api, dict) and isinstance(api.get("jira_site"), str)
+                                and re.fullmatch(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}", api["jira_site"].strip().lower())):
+        return item("optional", "Tempo buttons", WARN, "tempo_api is set but has no valid \"jira_site\", so Approve and log still uses the browser",
+                    "Set \"jira_site\": \"your-site.atlassian.net\" inside tempo_api.")
+    if api is not None:  # Approve and log through Tempo's API: three secrets, no Chrome
+        missing = [n for n in ("TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN") if not secret_present(n)]
+        if missing:
+            return item("optional", "Tempo buttons", WARN, "tempo_api is set, but " + ", ".join(missing) + " is not in ~/.zshrc",
+                        "See \"Approve and log without the browser\" in the README; never paste a token into chat.")
+        return item("optional", "Tempo buttons", OK, "set up; Approve and log uses Tempo's API (Fill Tempo still needs Chrome)")
     chrome = Path("/Applications/Google Chrome.app").exists() or bool(shutil.which("google-chrome"))
     if not chrome:
         return item("optional", "Tempo buttons", WARN, "set up, but Google Chrome was not found",
