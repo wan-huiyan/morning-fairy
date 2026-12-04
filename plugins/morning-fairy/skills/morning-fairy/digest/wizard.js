@@ -259,7 +259,9 @@
         var name = s.server || s.title;
         var check = button(doc, "Check " + s.title, true, async function () {
           check.disabled = true; status.className = "status"; status.textContent = "Checking…";
+          var mine = flow;
           var r = await checkStep(mcp, s);
+          if (flow !== mine || !mine || mine.steps[mine.i] !== s) return;  // the user moved on while it was checking
           check.disabled = false;
           if (r.outcome === "ok") {
             cheer("✓ Connected.", true);
