@@ -306,14 +306,18 @@ The Quests board always offers **Copy for &lt;project&gt;**: it copies a prompt,
 session you open yourself, in the folder it names. That way you choose the session and its permission mode.
 
 **Start in Claude** does that step for you. Press it on a project (or on one quest) and the local helper opens
-Terminal in that project's folder and runs `claude` on the same prompt, one session per project. Turn it on with:
+a new Code session in the Claude desktop app, in that project's folder, with the same prompt typed in and waiting
+for you to press Enter, one session per project. Without the desktop app (or with `"open_in": "terminal"` in
+`start.json`) it opens Terminal and runs `claude` on the prompt instead. Turn it on with:
 
 ```bash
 cp <skill>/digest/start.example.json ~/.morning-fairy/start.json
 # then set "root" to the folder your projects live in, e.g. "~/Documents"
 ```
 
-**Start runs the prompt straight away, in your own default Claude Code permission mode.** Whatever mode you
+**In the desktop app, a session uses the app's own defaults:** its default model, its default permission mode, and
+Claude in Chrome whenever the app has it on. Check those in the app's settings before you rely on Start.
+**In Terminal, Start runs the prompt straight away, in your own default Claude Code permission mode.** Whatever mode you
 normally start `claude` in is the mode these sessions get: if that lets Claude edit files or run commands
 without asking, so will they. If you would rather read the prompt first, or pick a mode, use Copy instead.
 
@@ -415,7 +419,7 @@ replies (time spent reading an agent's work or writing your answers elsewhere) d
 them. Overlaps between rows are marked and count in both. Click a block in or out, hover any block to see where it
 came from; the lane totals add up into the day's tiles and the approve button.
 
-**The Fill Tempo button** (macOS, optional) opens Terminal with a Claude session that measures one day,
+**The Fill Tempo button** (macOS, optional) opens a Claude session (in the desktop app, else Terminal) that measures one day,
 shows you the proposed entries and the gap against Tempo, and logs them one at a time only after you say
 yes. From 4 PM it offers today; before that, the last working day. It turns on when `clients.json` has a
 `fill_tempo` block (see `clients.example.json`):
@@ -429,7 +433,7 @@ yes. From 4 PM it offers today; before that, the last working day. It turns on w
 ```
 
 `tempo_url` is your own timesheet page, `work_items` is a sentence the session is told about where
-internal work goes, and `folder` is where Terminal opens. The button only works when the brief is opened
+internal work goes, and `folder` is where the session opens. The button only works when the brief is opened
 through the local helper (`serve.py`); the page sends nothing but the date, and the helper refuses other
 sites, a second tap within 20 seconds, and any day more than 14 days back. Opened any other way, or off
 macOS, the button copies the prompt for you to paste into a Claude session instead.
@@ -446,10 +450,11 @@ macOS, the button copies the prompt for you to paste into a Claude session inste
 
 **For the browser part:** install the [Claude in Chrome](https://claude.com/claude-in-chrome) extension, sign in
 to it with your Claude account, and sign in to your Tempo site in that same Chrome. The buttons also need the
-`clients.json` and `fill_tempo` block above, the brief opened through the local helper, and macOS (they open
-Terminal).
+`clients.json` and `fill_tempo` block above, the brief opened through the local helper, and macOS (they open the
+Claude desktop app, or Terminal without it).
 
-The session starts as `claude --chrome`, because a Terminal session only gets the Claude in Chrome tools with that
+In the desktop app the session has Claude in Chrome whenever the app has it on, and runs on the app's default model
+(Approve and log can't be put on Sonnet there). In Terminal the session starts as `claude --chrome`, because a Terminal session only gets the Claude in Chrome tools with that
 flag, and it reads your Tempo page in Chrome. So the Claude in Chrome extension must be installed and signed in to
 Tempo. Only the two hours sessions (Fill Tempo and Approve and log) get `--chrome`: sessions started from the Quests board do not, since they can come from mail,
 chat or web finds and should not have your signed-in browser.

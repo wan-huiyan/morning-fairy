@@ -18,6 +18,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 from unittest import mock
+from urllib.parse import parse_qs, urlsplit
 
 DIGEST = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(DIGEST))  # -I leaves the script's folder off the path
@@ -63,12 +64,15 @@ def ids_of(d):
 class Config:
     """Point the builder and the helper at one temp start.json (root = a temp folder), or at none."""
 
-    def use_start(self, root, where):
+    def use_start(self, root, where, open_in=None):
         path = Path(where) / "start.json"
         if root is None:
             path.unlink(missing_ok=True)
         else:
-            path.write_text(json.dumps({"root": str(root)}), encoding="utf-8")
+            data = {"root": str(root)}
+            if open_in:
+                data["open_in"] = open_in
+            path.write_text(json.dumps(data), encoding="utf-8")
         saved = bd.START_CONFIG_FILE, serve.START_CONFIG
         bd.START_CONFIG_FILE = serve.START_CONFIG = path
         self.addCleanup(lambda: (setattr(bd, "START_CONFIG_FILE", saved[0]), setattr(serve, "START_CONFIG", saved[1])))
@@ -150,12 +154,16 @@ class Board(Config, unittest.TestCase):
 
 
 class Launch(Config, unittest.TestCase):
+    """The Terminal route: the Claude app is made to look absent, so open_in() falls back to Terminal."""
     def setUp(self):
         self.tmp = Path(os.path.realpath(tempfile.mkdtemp()))
         self.addCleanup(shutil.rmtree, self.tmp)
         self.root = self.tmp / "projects"
         (self.root / "alpha").mkdir(parents=True)
         self.use_start(self.root, self.tmp)
+        app = mock.patch.object(serve, "CLAUDE_APP", self.tmp / "no-such.app")
+        app.start()
+        self.addCleanup(app.stop)
         self.saved = serve.DIGEST
         serve.DIGEST = self.tmp / "home"
         self.addCleanup(setattr, serve, "DIGEST", self.saved)
@@ -219,6 +227,81 @@ class Launch(Config, unittest.TestCase):
 
     def test_builder_and_helper_read_the_same_file(self):
         self.assertEqual(SHIPPED, (bd.SETTINGS_DIR / "start.json", serve.SETTINGS / "start.json"))
+
+
+class AppLaunch(Config, unittest.TestCase):
+    """The Claude desktop app route: one `open claude://code/new?q=…&folder=…`. subprocess.run is replaced."""
+    def setUp(self):
+        self.tmp = Path(os.path.realpath(tempfile.mkdtemp()))
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.root = self.tmp / "projects"
+        (self.root / "alpha").mkdir(parents=True)
+        (self.tmp / "Claude.app").mkdir()
+        self.use_start(self.root, self.tmp)
+        app = mock.patch.object(serve, "CLAUDE_APP", self.tmp / "Claude.app")
+        app.start()
+        self.addCleanup(app.stop)
+        self.saved = serve.DIGEST
+        serve.DIGEST = self.tmp / "home"
+        self.addCleanup(setattr, serve, "DIGEST", self.saved)
+
+    def link(self, folder, prompt="x", launch=None):
+        with mock.patch.object(serve.subprocess, "run") as run:
+            (launch or serve.launch_claude)(folder, prompt)
+        args = run.call_args[0][0]
+        self.assertEqual(args[0], "/usr/bin/open")
+        u = urlsplit(args[1])
+        self.assertEqual((u.scheme, u.netloc, u.path), ("claude", "code", "/new"))
+        return parse_qs(u.query)
+
+    def test_prompt_and_folder_reach_the_app_as_written(self):
+        prompt = "Line one with 'quotes' & \"doubles\"\nLine two $(rm -rf ~) `x` 50% #tag +plus"
+        q = self.link(str(self.root / "alpha"), prompt)
+        self.assertEqual(q["q"], [prompt])
+        self.assertEqual(q["folder"], [str(self.root / "alpha")])
+
+    def test_fill_and_log_open_in_the_app_too(self):
+        folder = str(self.root / "alpha")
+        for launch, prompt in ((serve.launch_fill, "fill"), (serve.launch_log, "log")):
+            q = self.link(folder, prompt, lambda f, p: launch(p, f))  # these take (prompt, folder)
+            self.assertEqual((q["q"], q["folder"]), ([prompt], [folder]))
+
+    def test_only_folders_inside_the_root(self):
+        self.assertEqual(self.link(str(self.tmp))["folder"], [str(Path.home())])
+        self.assertEqual(self.link(str(self.root / "missing"))["folder"], [str(Path.home())])
+
+    def test_a_long_prompt_goes_through_a_private_file(self):
+        prompt = "y" * (serve.APP_PROMPT_MAX + 1)
+        q = self.link(str(self.root / "alpha"), prompt)["q"][0]
+        files = list((self.tmp / "home" / "runs" / "launch").glob("task-*.txt"))
+        self.assertEqual(len(files), 1)
+        self.assertEqual(files[0].read_text(encoding="utf-8"), prompt)
+        self.assertEqual(oct(files[0].stat().st_mode & 0o777), "0o600")
+        self.assertIn(str(files[0]), q)
+        self.assertLess(len(q), 500)
+        self.assertEqual(self.link(str(self.root / "alpha"), "y" * serve.APP_PROMPT_MAX)["q"][0], "y" * serve.APP_PROMPT_MAX)
+
+    def test_odd_text_and_a_failed_open(self):
+        q = self.link(str(self.root / "alpha"), "a \ud800 b")  # a lone surrogate, as JSON from mail can carry
+        self.assertEqual(q["q"], ["a ? b"])
+        with mock.patch.object(serve.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "open")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                serve.launch_claude(str(self.root), "z" * (serve.APP_PROMPT_MAX + 1))
+        self.assertEqual(list((self.tmp / "home" / "runs" / "launch").glob("task-*.txt")), [])
+
+    def test_open_in_terminal_wins_over_the_app(self):
+        self.use_start(self.root, self.tmp, open_in="terminal")
+        with mock.patch.object(serve.subprocess, "run") as run:
+            serve.launch_claude(str(self.root / "alpha"), "x")
+        self.assertEqual(run.call_args[0][0][0], "osascript")
+
+    def test_without_the_app_it_falls_back_to_terminal(self):
+        serve.CLAUDE_APP = self.tmp / "gone.app"
+        self.assertEqual(serve.open_in(), "terminal")
+        self.use_start(self.root, self.tmp, open_in="nonsense")
+        self.assertEqual(serve.open_in(), "terminal")
+        self.use_start(self.root, self.tmp, open_in="app")
+        self.assertEqual(serve.open_in(), "app")
 
 
 class Route(Config, unittest.TestCase):

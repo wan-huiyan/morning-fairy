@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.31.1
+version: 1.32.0
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -242,9 +242,12 @@ All design lives in the builder; the content never sets colours, layout or motio
   folder to open the session in (`folder` on a project in the content, or `PROJECT_FOLDERS` in the builder).
   With `<home>/start.json` in place (copy `digest/start.example.json`) and the page opened through the local helper,
   each project and each quest also gets **Start in Claude**: the helper (`POST /start-quests`, quest ids only)
-  rebuilds the same prompt from that day's saved content and opens Terminal on `claude` in the project's
+  rebuilds the same prompt from that day's saved content and opens a new Code session in the Claude desktop app
+  (or, without the app or with `"open_in": "terminal"` in `start.json`, Terminal on `claude`) in the project's
   folder, one session per project. The folder must sit inside `start.json`'s `root`; anything else opens in the
-  home folder. The session runs straight away in the owner's own default permission mode.
+  home folder. In the app the prompt waits in the box until the owner presses Enter, and the session uses the app's
+  own default model, permission mode and Claude in Chrome setting; in Terminal it runs straight away in the owner's
+  default permission mode.
 - **Time machine** (the clock in the top row, not a tab): a month of real dates and a row of recent mornings;
   a picked day shows what that morning said and what got done, and opens the saved brief as it was. On an
   earlier brief served by the helper, its time machine also gets a "Today" chip and a "Back to today's brief"
@@ -541,13 +544,14 @@ rather than showing zero). Give the chapter's item a `claude` ask carrying the g
 Saving a timesheet entry belongs in a session the owner is watching: on a week page a click is often a
 write with no confirmation step, and there is nobody at 08:00 to catch a mis-click. The Hours tab's
 **Fill Tempo** button starts that session. It asks the local helper (`digest/serve.py`,
-`POST /fill-hours`, a date only) to open Terminal running Claude Code on `digest/fill_hours_prompt.txt`
+`POST /fill-hours`, a date only) to open a Claude Code session (the desktop app, else Terminal) on `digest/fill_hours_prompt.txt`
 for one day: from 4 PM today, before that the last working day. Without the helper, or off macOS, it
 copies the same prompt. The Tempo page, a sentence about where internal work goes, and the folder
-Terminal opens in come from the `fill_tempo` block of `clients.json`; no block, no button. Change what
-the session does in that prompt file, never in the page. The session starts as `claude --chrome` (a terminal
-session has no Claude in Chrome tools without the flag), so the extension must be installed and signed in to
-Tempo; Start in Claude sessions never get `--chrome`.
+the session opens in come from the `fill_tempo` block of `clients.json`; no block, no button. Change what
+the session does in that prompt file, never in the page. The extension must be installed and signed in to Tempo.
+In Terminal the session starts as `claude --chrome` (a terminal session has no Claude in Chrome tools without the
+flag) and Start in Claude sessions never get it; in the desktop app every session gets Claude in Chrome when the app
+has it on, and Approve and log runs on the app's default model rather than Sonnet.
 
 **More than one Chrome can be connected, and the one the session uses may not be signed in.** The Tempo link
 then lands on the Atlassian login page even though the owner is signed in on another Chrome, and asking them
