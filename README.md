@@ -469,6 +469,13 @@ script can list and add, never edit or delete. To turn it on:
 
 Fill Tempo still reads Tempo in Chrome.
 
+**A billable work item per month (since 1.30.0).** If a client gives you a new billable item each month
+("December 2026 Support - ...", "January 2027 Support - ...") and closes the old one, you do not have to swap the key
+by hand. On the API route, a worklog on a month-titled item goes on the item for the worklog's own month (the script
+prints `MOVED`), and each morning `tempo_day.py --site your-site.atlassian.net sync <today>` points clients.json at
+this month's item, keeping a backup. It goes by title, because such items are often created months ahead and their
+numbers need not follow the calendar.
+
 ## Limitations
 
 - **The hours step is a proxy.** If you turn on timesheet hours, the figures come from how long Claude

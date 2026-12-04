@@ -1,5 +1,12 @@
 # Changelog
 
+- **1.30.0** (2026-12-04): a billable work item that rolls every month. On the Tempo API route, `tempo_day.py add` puts
+  a worklog on a month-titled item ("December 2026 Support - ...") onto the same project's item for the worklog's own
+  month and prints `MOVED`, or stops when there is no such item or two; `tempo_day.py sync <date>` points clients.json
+  `work_items` at that month, keeping a backup, and the brief runs it first and says when it switched. It goes by
+  title, not by the newest or next key, since such items are often all created ahead of time. Items not titled after
+  a month never move. `add` also prints `SKIPPED` and posts nothing when the same work item already holds a worklog
+  at that start and length, so a rerun cannot log a moved row twice.
 - **1.29.0** (2026-12-04): Approve and log can skip the browser. With `"tempo_api": {"jira_site": ...}` in
   clients.json `fill_tempo` and a Tempo and a Jira token in `~/.zshrc`, the session reads and adds your worklogs
   through Tempo's own API with the new `digest/tempo_day.py` and starts without `--chrome`. Tempo's API lists only
