@@ -223,8 +223,8 @@ def tempo_mac(zshrc=None, code_dir=HERE):
     has fill_tempo.tempo_api.jira_site."""
     import doctor
     missing = [n for n in TEMPO_SECRETS if not doctor.secret_present(n, zshrc)]
-    tokens = ({"status": "ok", "detail": "all three are saved on your Mac", "fix": ""} if not missing else
-              {"status": "missing", "detail": "still missing: " + ", ".join(missing), "fix": ""})
+    tokens = ({"status": "ok", "detail": "all three are saved on your Mac", "fix": "", "missing": []} if not missing else
+              {"status": "missing", "detail": "still missing: " + ", ".join(missing), "fix": "", "missing": missing})
     site = ""
     for p in (_home() / "clients.json", Path(code_dir) / "clients.json"):
         if p.exists():
@@ -238,7 +238,7 @@ def tempo_mac(zshrc=None, code_dir=HERE):
     return {"tokens": tokens, "route": route}
 
 
-NO_TEMPO = {"tokens": {"status": "missing", "detail": "", "fix": ""}, "route": {"status": "off", "detail": "", "fix": ""}}
+NO_TEMPO = {"tokens": {"status": "missing", "detail": "", "fix": "", "missing": list(TEMPO_SECRETS)}, "route": {"status": "off", "detail": "", "fix": ""}}
 
 
 def save_tempo(src, code_dir=HERE):

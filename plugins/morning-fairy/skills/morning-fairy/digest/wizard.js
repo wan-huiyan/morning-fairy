@@ -428,19 +428,23 @@
     function tokenSteps(bubble, btns, face, s) {
       face("calm");
       if (s.detail) bubble.appendChild(el(doc, "p", "status bad", s.detail.charAt(0).toUpperCase() + s.detail.slice(1) + "."));
-      var ol = el(doc, "ol", "howto");
+      var ol = el(doc, "ol", "howto"), names = ["TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN"];
+      var miss = Array.isArray(s.missing) ? s.missing.filter(function (n) { return names.indexOf(n) >= 0; }) : names;
+      if (!miss.length) miss = names;
+      var ask = { TEMPO_API_TOKEN: "the Tempo token", JIRA_EMAIL: "your Jira login email", JIRA_API_TOKEN: "the Jira token" };
       var a = el(doc, "li", "", "In Tempo, open Settings → API Integration → New Token. Copy the token it shows.");
       var b = el(doc, "li", "", "Make a Jira API token at ");
       b.appendChild(link("id.atlassian.com", "https://id.atlassian.com/manage-profile/security/api-tokens"));
       b.appendChild(doc.createTextNode(" (Create API token). Copy it too."));
-      var cmd = "for n in TEMPO_API_TOKEN JIRA_EMAIL JIRA_API_TOKEN; do read -s \"v?$n: \" && echo && echo \"export $n=\\\"$v\\\"\" >> ~/.zshrc; done; unset v";
-      var c = el(doc, "li", "", "Open Terminal, paste this and press Return. It asks for the Tempo token, your Jira email and the Jira token, one at a time, and hides what you paste: ");
+      var cmd = "for n in " + miss.join(" ") + "; do read -s \"v?$n: \" && echo && echo \"export $n=\\\"$v\\\"\" >> ~/.zshrc; done; unset v";
+      var c = el(doc, "li", "", "Open Terminal, paste this and press Return. It asks for " + miss.map(function (n) { return ask[n]; }).join(", then ") + ", one at a time, and hides what you paste: ");
       c.appendChild(el(doc, "p", "fix", cmd));
       c.appendChild(copyButton(cmd));
       var d = el(doc, "li", "", "Say ");
       d.appendChild(el(doc, "code", "", "recheck my setup"));
       d.appendChild(doc.createTextNode(" to Claude. It checks that the three are there, never what they say."));
-      [a, b, c, d].forEach(function (li) { ol.appendChild(li); });
+      [miss.indexOf("TEMPO_API_TOKEN") >= 0 ? a : null, miss.indexOf("JIRA_API_TOKEN") >= 0 ? b : null, c, d]
+        .forEach(function (li) { if (li) ol.appendChild(li); });
       bubble.appendChild(ol);
       btns.appendChild(button(doc, "Skip for now", false, function () { advance("skipped"); }));
     }

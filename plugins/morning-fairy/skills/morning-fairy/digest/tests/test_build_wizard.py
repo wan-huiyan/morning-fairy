@@ -296,6 +296,7 @@ class Tempo(unittest.TestCase):
         self.assertIn("JIRA_EMAIL", t["detail"])
         self.assertNotIn("TEMPO_API_TOKEN", t["detail"])
         self.assertNotIn("tok-SECRET-1", json.dumps(t))
+        self.assertEqual(t["missing"], ["JIRA_EMAIL", "JIRA_API_TOKEN"])
         self.zshrc.write_text("".join(f'export {n}="x{n}"\n' for n in ("TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN")))
         self.assertEqual(bw.tempo_mac(zshrc=self.zshrc, code_dir=self.code)["tokens"]["status"], "ok")
 
