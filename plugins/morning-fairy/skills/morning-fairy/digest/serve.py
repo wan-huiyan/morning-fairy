@@ -57,6 +57,8 @@ LOOK_LOCK = threading.Lock()  # one save-and-rebuild at a time
 # /fill-hours: the page sends a date and nothing else; the prompt is this fixed file with the config and the date filled in
 FILL_PROMPT = CODE / "fill_hours_prompt.txt"
 LOG_PROMPT = CODE / "log_hours_prompt.txt"  # Approve and log: the rows approved on the page, logged with no second OK
+LOG_API_PROMPT = CODE / "log_hours_api_prompt.txt"  # the same through Tempo's API (tempo_day.py), when fill_tempo.tempo_api is set
+TEMPO_DAY = CODE / "tempo_day.py"
 FILL_CONFIG = config_path("clients.json")  # its "fill_tempo" block: tempo_url (required), work_items, folder
 FILL_DAYS = 14  # how far back a day may be filled
 FILL_GAP = 20  # seconds: a double tap opens one session, not two
@@ -285,6 +287,23 @@ def log_request(r, today=None):
     return brief, day, rows
 
 
+HOST_RE = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}")
+
+
+def tempo_api(cfg):
+    """The "tempo_api" block of fill_tempo as {site, host, python}, or None: then Approve and log uses the browser.
+    site (required) is your Jira site; host is Tempo's API host (api.eu.tempo.io for EU-hosted Tempo); python is the
+    interpreter the session runs tempo_day.py with (a path, for a company proxy that only the system Python trusts)."""
+    t = cfg.get("tempo_api") if isinstance(cfg, dict) else None
+    if not isinstance(t, dict):
+        return None
+    site, host, py = t.get("jira_site"), t.get("host", "api.tempo.io"), t.get("python", "python3")
+    if not all(isinstance(x, str) for x in (site, host, py)) or not HOST_RE.fullmatch(site.strip().lower()) \
+            or not HOST_RE.fullmatch(host.strip().lower()) or not re.fullmatch(r"[\w./~-]+", py.strip()):
+        return None
+    return {"site": site.strip().lower(), "host": host.strip().lower(), "python": py.strip()}
+
+
 def log_prompt(brief, day, rows, cfg):
     """The logging session's prompt for the rows the brief of `brief` proposes for `day` (build_digest.log_rows checks
     them: work item, project and billable come from the brief, or from clients.json work_items for a picked key). One line, as Terminal types it."""
@@ -301,8 +320,12 @@ def log_prompt(brief, day, rows, cfg):
         lines.append(f'{n}) {e["project"]}, work item {e.get("key") or "(none: stop and ask me)"}, {m // 60}h{m % 60:02d}, '
                      f'{"starting at " + start + " (a calendar meeting: log it at that time), " if start else ""}'
                      f'{"billable" if e.get("billable") else "non-billable"}, description "{desc.replace(chr(34), chr(39))}"')
-    val = {"skill_md": str(CODE.parent / "SKILL.md"), "tempo_url": cfg["tempo_url"].strip()}
-    t = re.sub(r"\{(skill_md|tempo_url)\}", lambda m: val[m.group(1)], LOG_PROMPT.read_text(encoding="utf-8"))
+    api = tempo_api(cfg)
+    tempo = api and " ".join([shlex.quote(os.path.expanduser(api["python"])), "-I", shlex.quote(str(TEMPO_DAY)),
+                              "--site", api["site"], "--tempo-host", api["host"]])
+    val = {"skill_md": str(CODE.parent / "SKILL.md"), "tempo_url": cfg["tempo_url"].strip(), "tempo": tempo or ""}
+    t = re.sub(r"\{(skill_md|tempo_url|tempo)\}", lambda m: val[m.group(1)],
+               (LOG_API_PROMPT if api else LOG_PROMPT).read_text(encoding="utf-8"))
     t = " ".join(t.split())
     return (t.replace("{rows}", "; ".join(lines) + ".").replace("{date}", day.isoformat())
             .replace("{day}", f"{day:%A} {day.day} {day:%B %Y}").replace("{time}", datetime.now().strftime("%H:%M")))
@@ -316,10 +339,11 @@ def launch_fill(prompt, folder):
 LOG_MODEL = "sonnet"  # the hours are already decided on the page, so typing them in needs no top model
 
 
-def launch_log(prompt, folder):
-    """The Approve and log session: the same folder and Chrome as Fill Tempo, on Sonnet, since it only types in rows the
-    page already settled (Fill Tempo stays on your default model: it measures and proposes). Tests replace this."""
-    launch_claude(folder, prompt, chrome=True, model=LOG_MODEL)
+def launch_log(prompt, folder, chrome=True):
+    """The Approve and log session: the same folder as Fill Tempo, on Sonnet, since it only types in rows the page
+    already settled (Fill Tempo stays on your default model: it measures and proposes). With Chrome, unless it logs
+    through Tempo's API (fill_tempo.tempo_api). Tests replace this."""
+    launch_claude(folder, prompt, chrome=chrome, model=LOG_MODEL)
 
 
 def start_request(r, today=None):
@@ -481,7 +505,7 @@ class Handler(BaseHTTPRequestHandler):
                 if _fill_last[0] is not None and time.monotonic() - _fill_last[0] < FILL_GAP:
                     return self._send(429, '{"ok":false,"why":"just opened"}', "application/json")
                 try:
-                    launch_log(prompt, fill_folder(cfg))
+                    launch_log(prompt, fill_folder(cfg), chrome=tempo_api(cfg) is None)
                 except subprocess.TimeoutExpired:
                     _fill_last[0] = time.monotonic()
                     return self._send(500, '{"ok":false}', "application/json")

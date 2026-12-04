@@ -40,6 +40,7 @@
     }
   ],
   "_comment_fill_tempo": "Optional, macOS: the brief's Fill Tempo button (Hours tab). `tempo_url` is your own Tempo timesheet page and is required: without it the button does not show. `work_items` is one sentence the session is told about where internal work goes. `folder` is where the Terminal session opens (your home folder when it is not a folder). Delete the block to turn the button off.",
+  "_comment_tempo_api": "Optional, since 1.29.0: add  \"tempo_api\": {\"jira_site\": \"your-site.atlassian.net\"}  inside fill_tempo and Approve and log reads and writes through Tempo's own API (tempo_day.py) with no browser. It needs TEMPO_API_TOKEN, JIRA_EMAIL and JIRA_API_TOKEN in ~/.zshrc. `host` (optional) is api.eu.tempo.io for EU-hosted Tempo; `python` (optional) is the Python to run it with, such as /usr/bin/python3 when a company proxy makes others fail with CERTIFICATE_VERIFY_FAILED.",
   "fill_tempo": {
     "tempo_url": "https://your-site.atlassian.net/plugins/servlet/ac/io.tempo.jira/tempo-app#!/my-work/week",
     "work_items": "Internal meetings go on ADMIN-8; R&D and knowledge sharing on ADMIN-3.",

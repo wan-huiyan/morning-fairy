@@ -150,7 +150,7 @@ class Route(Config, unittest.TestCase):
         cls.saved = (serve.DIGEST, serve.launch_log)
         cls.launched = []
         serve.DIGEST = cls.tmp
-        serve.launch_log = lambda prompt, folder: cls.launched.append((prompt, folder))
+        serve.launch_log = lambda prompt, folder, chrome=True: cls.launched.append((prompt, folder, chrome))
         cls.srv = serve.ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
 
@@ -183,7 +183,8 @@ class Route(Config, unittest.TestCase):
     def test_logs_exactly_the_approved_rows_once(self):
         self.assertEqual(self.post(self.body([{"i": 0, "minutes": 120, "desc": 'Deck "v2" checks'}])), 200)
         self.assertEqual(len(self.launched), 1)
-        p, folder = self.launched[0]
+        p, folder, chrome = self.launched[0]
+        self.assertTrue(chrome, "without tempo_api the session reads Tempo in the browser")
         self.assertIn("work item ACME-1, 2h00, billable, description \"Deck 'v2' checks\"", p)
         self.assertNotIn("ADM-8", p)
         self.assertIn(f"({DAY})", p)
@@ -201,6 +202,24 @@ class Route(Config, unittest.TestCase):
         self.assertEqual(self.post({"brief": (TODAY - timedelta(days=3)).isoformat(), "day": DAY, "rows": [{"i": 0, "minutes": 60}]}), 400)
         self.assertEqual(self.post({"brief": DAY, "day": DAY, "rows": [{"i": 0, "minutes": 60}]}), 404)
         self.assertEqual(self.launched, [])
+
+    def test_with_tempo_api_it_logs_through_the_script_and_no_browser(self):
+        self.use_config(dict(FILL, tempo_api={"jira_site": "Acme.atlassian.net", "python": "/usr/bin/python3"}))
+        self.assertEqual(self.post(self.body([{"i": 0, "minutes": 120, "desc": "Deck checks"}])), 200)
+        p, folder, chrome = self.launched[0]
+        self.assertFalse(chrome)
+        self.assertIn(f"/usr/bin/python3 -I {serve.TEMPO_DAY} --site acme.atlassian.net --tempo-host api.tempo.io list {DAY}", p)
+        self.assertIn('work item ACME-1, 2h00, billable, description "Deck checks"', p)
+        self.assertNotIn(FILL["tempo_url"], p, "the browser page is not part of this route")
+        self.assertNotIn("{", p, "every placeholder is filled")
+        self.assertNotIn("\n", p)
+
+    def test_a_malformed_tempo_api_block_keeps_the_browser_route(self):
+        for bad in ({}, {"jira_site": "not a host; rm -rf ~"}, {"jira_site": "acme.atlassian.net", "python": "py $(x)"},
+                    {"jira_site": "acme.atlassian.net", "host": 7}, "yes"):
+            self.assertIsNone(serve.tempo_api(dict(FILL, tempo_api=bad)), bad)
+        self.assertEqual(serve.tempo_api(dict(FILL, tempo_api={"jira_site": "acme.atlassian.net", "host": "api.eu.tempo.io"})),
+                         {"site": "acme.atlassian.net", "host": "api.eu.tempo.io", "python": "python3"})
 
     def test_off_without_a_fill_tempo_block(self):
         self.use_config(None)
@@ -232,6 +251,7 @@ class Model(unittest.TestCase):
     def test_logging_runs_on_sonnet_and_filling_on_the_default(self):
         log, fill = self.command(serve.launch_log), self.command(serve.launch_fill)
         self.assertIn('claude --chrome --model sonnet \\"$p\\"', log)
+        self.assertIn('claude --model sonnet \\"$p\\"', self.command(lambda p, f: serve.launch_log(p, f, chrome=False)))
         self.assertIn('claude --chrome \\"$p\\"', fill)
         self.assertNotIn("--model", fill)
 

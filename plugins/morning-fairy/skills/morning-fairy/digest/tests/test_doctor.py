@@ -63,6 +63,19 @@ class Settings(unittest.TestCase):
         (self.home / "clients.json").write_text("{}")
         self.assertEqual(self.check()["status"], doctor.WARN)
 
+    def test_tempo_api_needs_its_three_secrets_and_never_shows_them(self):
+        block = {"tempo_url": "https://x.atlassian.net/t", "tempo_api": {"jira_site": "x.atlassian.net"}}
+        (self.home / "clients.json").write_text(json.dumps({"fill_tempo": block}))
+        zshrc = self.home / ".zshrc"
+        zshrc.write_text('export TEMPO_API_TOKEN="secret-value"\n')
+        with mock.patch.dict(doctor.os.environ, {}, clear=True), mock.patch.object(doctor.Path, "home", return_value=self.home):
+            r = doctor.check_tempo(self.home, self.code)
+            self.assertEqual(r["status"], doctor.WARN)
+            self.assertIn("JIRA_EMAIL, JIRA_API_TOKEN", r["detail"] if "detail" in r else str(r))
+            self.assertNotIn("secret-value", str(r))
+            zshrc.write_text('export TEMPO_API_TOKEN="a"\nexport JIRA_EMAIL="b"\nexport JIRA_API_TOKEN="c"\n')
+            self.assertEqual(doctor.check_tempo(self.home, self.code)["status"], doctor.OK)
+
     def test_tempo_is_off_without_a_fill_tempo_block(self):
         (self.home / "clients.json").write_text(json.dumps({"clients": []}))
         self.assertEqual(doctor.check_tempo(self.home, self.code)["status"], doctor.OFF)
