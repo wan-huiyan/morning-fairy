@@ -155,7 +155,7 @@
                      ok: "Hours go straight into Tempo now, no browser needed." }
   };
   var SAY = {
-    connect: function (n) { return "I can't see " + n + " yet. In claude.ai, open Settings → Connectors, add " + n + ", then check again."; },
+    connect: function (n) { return "I can't see " + n + " yet. In claude.ai, open Settings → Connectors and add " + n + ". Then say “recheck my setup” to Claude, so this page learns about it."; },
     reconnect: function (n) { return n + " needs signing in again. In claude.ai, open Settings → Connectors and reconnect it."; },
     allow: function () { return "This page needs your OK to ask that connector one read-only question."; },
     later: function (n) { return n + " is busy right now. Wait a moment, then check again."; },

@@ -33,6 +33,14 @@ class Steps(unittest.TestCase):
         self.assertTrue(s["slack"]["skippable"])
         self.assertFalse(s["gmail"]["skippable"])
 
+    def test_another_blocking_mac_check_holds_step_one(self):
+        bad = dict(DOCTOR, checks=DOCTOR["checks"] + [{"group": "core", "name": "Desktop", "status": "missing",
+                                                       "detail": "/Users/a/Desktop is not writable", "fix": "chmod u+w"}])
+        first = bw.wizard_steps(bad, CONN)["essentials"][0]
+        self.assertEqual((first["id"], first["status"], first["fix"]), ("folder", "missing", "chmod u+w"))
+        self.assertIn("Desktop", first["detail"])
+        self.assertEqual(bw.wizard_steps(DOCTOR, CONN)["essentials"][0]["status"], "ok")
+
     def test_a_connector_the_user_lacks_is_still_a_step_with_no_server(self):
         s = {x["id"]: x for x in bw.wizard_steps(DOCTOR, dict(CONN, slack=None))["essentials"]}
         self.assertIsNone(s["slack"]["server"])

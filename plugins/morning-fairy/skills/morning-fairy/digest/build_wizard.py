@@ -69,6 +69,13 @@ def wizard_steps(doctor, connectors, mac=None):
         else:
             title, key, tool, inp, skip = LIVE[sid]
             ess.append(_live(sid, title, connectors.get(key), tool, inp, skip))
+    # Any other blocking Mac check (Python, the Desktop folder...) holds step 1 too, so the page cannot say
+    # "all set" while the first brief has nowhere to go.
+    other = next((c for c in (doctor or {}).get("checks") or [] if isinstance(c, dict) and c.get("group") == "core"
+                  and c.get("status") == "missing" and c.get("name") != MAC["folder"][1]), None)
+    if other is not None and ess[0]["status"] == "ok":
+        tidy = _check(doctor, other.get("name"))
+        ess[0].update(title="Your Mac", status="missing", detail=f"{other.get('name')}: {tidy['detail']}", fix=tidy["fix"])
     cards = []
     for cid, title, check, anchor in OPTIONAL:
         c = _check(doctor, check) if check else {"status": "off", "detail": "", "fix": ""}

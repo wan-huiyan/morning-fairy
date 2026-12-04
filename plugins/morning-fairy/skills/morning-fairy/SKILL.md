@@ -53,9 +53,10 @@ When the user says "recheck my setup":
    characters get no label (they can add `sites` and `work_items` later).
 3. Tempo site: only while clients.json has no `fill_tempo.tempo_api` and `setup/tempo` has a `jira_site`, write it to
    `<scratchpad>/tempo.json` and run `python3 -I <skill>/digest/build_wizard.py save-tempo <scratchpad>/tempo.json`.
-4. Look: only when `kind` is exactly `ticket`, `nib` or `pip`, `lookDone` is not true and the kind differs from the
-   look, run `python3 -I <skill>/digest/build_wizard.py save-look <kind>`, then ArtifactData `update` `setup/state`
-   with `{"lookDone": true}`, so a look the user picks later in the Look panel is never undone by a recheck.
+4. Look: only when `kind` is exactly `ticket`, `nib` or `pip` and `lookDone` is not true: if the kind differs from
+   the look, run `python3 -I <skill>/digest/build_wizard.py save-look <kind>`. Either way, then ArtifactData `update`
+   `setup/state` with `{"lookDone": true}`, so a look the user picks later in the Look panel is never undone by a
+   recheck.
 5. Re-run steps 1-3 above and publish to the same Artifact (find it with the Artifact tool's list action, or ask the
    user for the link).
 
