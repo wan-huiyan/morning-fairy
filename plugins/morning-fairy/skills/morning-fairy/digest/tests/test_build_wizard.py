@@ -49,5 +49,58 @@ class Steps(unittest.TestCase):
         self.assertEqual(cards["github"]["status"], "ok")
 
 
+class Page(unittest.TestCase):
+    def page(self, doctor=DOCTOR, conn=CONN):
+        return bw.render(doctor, conn)
+
+    def data(self, page):
+        return page.split('id="wizard-data">', 1)[1].split("</script>", 1)[0]
+
+    def test_every_essential_step_and_kind_is_on_the_page(self):
+        p = self.page()
+        for sid in ("folder", "calendar", "gmail", "slack", "projects"):
+            self.assertIn(f'"id": "{sid}"', p)
+        for kind in ("ticket", "nib", "pip"):
+            self.assertIn(f'id="w-{kind}-calm"', p)
+            self.assertIn(f'id="w-{kind}-happy"', p)
+
+    def test_the_users_connector_names_go_in(self):
+        self.assertIn('"server": "Atlassian MCP"', self.page())
+
+    def test_doctor_text_cannot_break_out_of_the_data_block(self):
+        evil = {"checks": [{"group": "core", "name": "Data folder", "status": "ok",
+                            "detail": "</script><script>alert(1)</script>", "fix": "<b>"}]}
+        data = self.data(self.page(evil))
+        self.assertNotIn("<", data)
+        self.assertEqual(json.loads(data)["steps"]["essentials"][0]["detail"], "</script><script>alert(1)</script>")
+
+    def test_no_secret_value_can_appear(self):  # the builder never reads the environment or ~/.zshrc
+        import os
+        os.environ["TEMPO_API_TOKEN"] = "tok-SECRET-123"
+        self.addCleanup(os.environ.pop, "TEMPO_API_TOKEN", None)
+        self.assertNotIn("tok-SECRET-123", self.page())
+
+    def test_dark_mode_reduced_motion_and_phone_width_rules_are_there(self):
+        p = self.page()
+        self.assertIn("prefers-color-scheme: dark", p)
+        self.assertIn("prefers-reduced-motion: reduce", p)
+        self.assertIn('name="viewport"', p)
+        self.assertIn("<title>Morning fairy setup</title>", p)
+
+    def test_the_page_script_is_inline_and_runs_the_screens(self):
+        p = self.page()
+        self.assertIn("globalThis.MFWizard", p)
+        self.assertIn("start(document)", p)
+        self.assertNotIn("<script src=", p)
+
+    def test_cli_writes_the_page(self):
+        import tempfile
+        d = Path(tempfile.mkdtemp())
+        (d / "doc.json").write_text(json.dumps(DOCTOR))
+        (d / "conn.json").write_text(json.dumps(CONN))
+        bw.main(["--doctor", str(d / "doc.json"), "--connectors", str(d / "conn.json"), "--out", str(d / "w.html")])
+        self.assertTrue((d / "w.html").read_text().startswith("<!doctype html>"))
+
+
 if __name__ == "__main__":
     unittest.main()

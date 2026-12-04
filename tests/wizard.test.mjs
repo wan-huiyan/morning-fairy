@@ -56,6 +56,13 @@ describe("checkStep", () => {
   });
 });
 
+describe("atlassianSites", () => {
+  it("an odd payload shape gives no sites instead of throwing", () => {
+    assert.deepEqual(W.atlassianSites({ data: { resources: "nope" } }), []);
+    assert.deepEqual(W.atlassianSites([{ url: "http://plain.example" }, { url: "https://acme.atlassian.net" }]), ["https://acme.atlassian.net"]);
+  });
+});
+
 describe("nextIndex and the store", () => {
   const steps = [{ id: "a" }, { id: "b" }, { id: "c" }];
   it("skips done and skipped steps", () => {
