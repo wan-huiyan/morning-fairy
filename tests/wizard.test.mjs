@@ -172,3 +172,15 @@ describe("review fixes", () => {
     assert.equal((await W.loadState(db({ kind: "clawd", steps: {}, lookDone: true }))).lookDone, undefined);
   });
 });
+
+describe("loadTempo", () => {
+  const db = (d) => ({ doc: (p) => ({ get: async () => { assert.equal(p, "setup/tempo"); return { exists: d !== null, data: () => d }; } }) });
+  it("reads back the saved site, cleaned, so a reload shows it again", async () => {
+    assert.deepEqual(await W.loadTempo(db({ jira_site: "https://Acme.atlassian.net/", eu: true })), { jira_site: "acme.atlassian.net", eu: true });
+  });
+  it("gives nothing for no store, no record or a bad site", async () => {
+    assert.deepEqual(await W.loadTempo(null), { jira_site: "", eu: false });
+    assert.deepEqual(await W.loadTempo(db(null)), { jira_site: "", eu: false });
+    assert.deepEqual(await W.loadTempo(db({ jira_site: "<b>", eu: "yes" })), { jira_site: "", eu: false });
+  });
+});
