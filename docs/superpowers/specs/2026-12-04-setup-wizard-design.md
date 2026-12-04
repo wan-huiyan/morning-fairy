@@ -38,7 +38,7 @@ to today's route: `doctor.py` in the terminal and the README.
 
 ## Screens
 
-1. **Hello, pick your mascot.** The five mascot kinds, with line and eyes options, shown live. The pick is
+1. **Hello, pick your mascot.** The drawn mascots (the ticket, Nib and Pip), shown live. (Line and eyes only shaped the fanfan animals, which every page has drawn in one fixed style since 1.18.0, so they are not offered.) The pick is
    saved to the page's store (below) and guides every later screen.
 2. **Essentials, one step per screen**, with a five-stop progress trail the mascot walks along:
    1. **Data folder**: the `doctor.py` result; usually nothing to do.
