@@ -86,3 +86,32 @@ describe("nextIndex and the store", () => {
     assert.deepEqual(await W.loadState(db), { kind: null, steps: { a: "done" } });
   });
 });
+
+describe("cleanProjects", () => {
+  it("trims, collapses spaces, drops empties and duplicates, and caps lengths", () => {
+    const out = W.cleanProjects([{ name: "  Big   Co ", folders: [" big ", "big", "", 7, "a\nb"] },
+      { name: "" }, { name: "x".repeat(41) }, { name: "big co" }, "junk", null]);
+    assert.deepEqual(out, [{ name: "Big Co", folders: ["big"] }]);
+  });
+  it("keeps at most 12 projects and 6 folder words each", () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({ name: "P" + i, folders: Array.from({ length: 9 }, (_, j) => "f" + j) }));
+    const out = W.cleanProjects(many);
+    assert.equal(out.length, 12);
+    assert.equal(out[0].folders.length, 6);
+  });
+  it("splits a typed line of folder words on commas", () => {
+    assert.deepEqual(W.splitFolders(" acme-api, /acme-web ,, "), ["acme-api", "/acme-web"]);
+  });
+});
+
+describe("projects store", () => {
+  it("saves cleaned projects to setup/projects and reads them back", async () => {
+    let saved = null;
+    const db = { doc: (p) => ({ set: async (v) => { assert.equal(p, "setup/projects"); saved = v; },
+                                get: async () => ({ exists: !!saved, data: () => saved }) }) };
+    await W.saveProjects(db, [{ name: " Acme ", folders: ["a"] }, { name: "" }]);
+    assert.deepEqual(saved, { projects: [{ name: "Acme", folders: ["a"] }] });
+    assert.deepEqual(await W.loadProjects(db), [{ name: "Acme", folders: ["a"] }]);
+    assert.deepEqual(await W.loadProjects(null), []);
+  });
+});

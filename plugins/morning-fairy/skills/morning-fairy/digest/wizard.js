@@ -63,6 +63,43 @@
     try { await db.doc(STATE_DOC).set(clean(state)); } catch (e) { /* the page keeps working without the store */ }
   }
 
+  // ---- your projects, typed on the page. Claude turns them into clients.json (build_wizard.py save-projects). ----
+  var PROJECTS_DOC = "setup/projects";
+  var CTRL = /[\u0000-\u001f\u007f]/;
+  function tidy(v, max) {
+    if (typeof v !== "string" || CTRL.test(v)) return "";
+    var t = v.replace(/\s+/g, " ").trim();
+    return t.length <= max ? t : "";
+  }
+  function splitFolders(line) {
+    return String(line || "").split(",").map(function (f) { return f.trim(); }).filter(Boolean);
+  }
+  function cleanProjects(list) {
+    var out = [], seen = {};
+    (Array.isArray(list) ? list : []).forEach(function (p) {
+      if (!p || typeof p !== "object" || out.length >= 12) return;
+      var name = tidy(p.name, 40), key = name.toLowerCase();
+      if (!name || seen[key]) return;
+      seen[key] = true;
+      var folders = [];
+      (Array.isArray(p.folders) ? p.folders : []).forEach(function (f) {
+        var t = tidy(f, 60);
+        if (t && folders.indexOf(t) < 0 && folders.length < 6) folders.push(t);
+      });
+      out.push({ name: name, folders: folders });
+    });
+    return out;
+  }
+  async function loadProjects(db) {
+    if (!db) return [];
+    try { var snap = await db.doc(PROJECTS_DOC).get(); return cleanProjects(snap.exists ? (snap.data() || {}).projects : []); }
+    catch (e) { return []; }
+  }
+  async function saveProjects(db, list) {
+    if (!db) return false;
+    try { await db.doc(PROJECTS_DOC).set({ projects: cleanProjects(list) }); return true; } catch (e) { return false; }
+  }
+
   // ---- the screens (Task 3). Everything from the data block or a connector is set with textContent. ----
 
   var NAMES = { ticket: "Ticket", nib: "Nib", pip: "Pip" };
@@ -357,6 +394,8 @@
   }
 
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
-                          nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start };
+                          nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
+                          cleanProjects: cleanProjects, splitFolders: splitFolders, loadProjects: loadProjects,
+                          saveProjects: saveProjects };
   if (typeof document !== "undefined") start(document);
 })();

@@ -135,5 +135,57 @@ class SaveLook(unittest.TestCase):
         self.assertFalse((self.serve.DIGEST / "look.json").exists())
 
 
+class SaveProjects(unittest.TestCase):
+    """The projects typed on the wizard become clients.json, checked here, never written as raw page text."""
+    def setUp(self):
+        import os
+        import tempfile
+        self.home = Path(tempfile.mkdtemp())
+        old = os.environ.get("MORNING_FAIRY_HOME")
+        os.environ["MORNING_FAIRY_HOME"] = str(self.home / "mf")
+        self.addCleanup(lambda: os.environ.__setitem__("MORNING_FAIRY_HOME", old) if old is not None
+                        else os.environ.pop("MORNING_FAIRY_HOME", None))
+        self.src = self.home / "projects.json"
+
+    def run_with(self, doc):
+        self.src.write_text(json.dumps(doc))
+        return bw.main(["save-projects", str(self.src)])
+
+    def clients(self):
+        return json.loads((self.home / "mf" / "clients.json").read_text())
+
+    def test_a_new_file_gets_one_client_per_project(self):
+        self.run_with({"projects": [{"name": "Acme", "folders": ["acme-api", "/acme-web"]}, {"name": "Admin", "folders": []}]})
+        c = self.clients()["clients"]
+        self.assertEqual(c[0], {"name": "Acme", "patterns": ["acme-api", "/acme-web"], "labels": ["Acme"]})
+        self.assertEqual(c[1], {"name": "Admin", "patterns": [], "labels": ["Admin"]})
+
+    def test_an_existing_file_keeps_everything_and_only_gains_new_names(self):
+        (self.home / "mf").mkdir()
+        old = {"clients": [{"name": "acme", "patterns": ["/x"], "sites": ["acme"]}], "fill_tempo": {"tempo_url": "u"}}
+        (self.home / "mf" / "clients.json").write_text(json.dumps(old))
+        self.run_with({"projects": [{"name": "ACME", "folders": ["y"]}, {"name": "Zephyr", "folders": ["zep"]}]})
+        c = self.clients()
+        self.assertEqual(c["fill_tempo"], {"tempo_url": "u"})
+        self.assertEqual(c["clients"][0], old["clients"][0])
+        self.assertEqual([x["name"] for x in c["clients"]], ["acme", "Zephyr"])
+        self.assertTrue(list((self.home / "mf").glob("clients.json.bak-*")))
+
+    def test_page_text_is_cleaned(self):
+        self.run_with({"projects": [{"name": "  Big   Co  ", "folders": [" big ", "big", "", 7, "a\nb"]},
+                                    {"name": "", "folders": ["x"]}, {"name": "x" * 41}, {"name": "big co"}, "junk"]})
+        self.assertEqual(self.clients()["clients"], [{"name": "Big Co", "patterns": ["big"], "labels": ["Big Co"]}])
+
+    def test_nothing_usable_or_a_broken_file_stops_and_writes_nothing(self):
+        with self.assertRaises(SystemExit):
+            self.run_with({"projects": [{"name": ""}]})
+        self.assertFalse((self.home / "mf" / "clients.json").exists())
+        (self.home / "mf").mkdir()
+        (self.home / "mf" / "clients.json").write_text("{not json")
+        with self.assertRaises(SystemExit):
+            self.run_with({"projects": [{"name": "Acme"}]})
+        self.assertEqual((self.home / "mf" / "clients.json").read_text(), "{not json")
+
+
 if __name__ == "__main__":
     unittest.main()

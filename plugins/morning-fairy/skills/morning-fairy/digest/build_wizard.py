@@ -5,6 +5,8 @@ morning-fairy. Claude runs this, publishes the page as a claude.ai Artifact and 
   python3 -I build_wizard.py --doctor doctor.json --connectors connectors.json --out setup-wizard.html
       doctor.json: the output of `doctor.py --json`. connectors.json: {"calendar", "gmail", "slack", "atlassian"},
       each the display name of that claude.ai connector in your session, or null when you have none.
+  python3 -I build_wizard.py save-projects projects.json
+      Adds the projects typed on the page (its setup/projects record, saved to a file) to clients.json.
   python3 -I build_wizard.py save-look ticket|nib|pip
       Saves the mascot picked on the page as your look (look.json in the data folder), through serve.py's own rules.
 
@@ -99,6 +101,68 @@ def save_look(kind):
     if clean is None:
         fail("that look did not pass the look rules; nothing was saved")
     return serve.write_look(clean)
+
+def _tidy(v, cap):
+    if not isinstance(v, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in v):
+        return ""
+    t = " ".join(v.split())
+    return t if len(t) <= cap else ""
+
+
+def clean_projects(raw):
+    """The same rules as the page's cleanProjects: at most 12 projects, a name of 1-40 characters, 6 folder words each."""
+    out, seen = [], set()
+    for p in raw if isinstance(raw, list) else []:
+        if not isinstance(p, dict) or len(out) >= 12:
+            continue
+        name = _tidy(p.get("name"), 40)
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        folders = []
+        for f in p.get("folders") if isinstance(p.get("folders"), list) else []:
+            t = _tidy(f, 60)
+            if t and t not in folders and len(folders) < 6:
+                folders.append(t)
+        out.append({"name": name, "folders": folders})
+    return out
+
+
+def save_projects(src):
+    """Write the projects saved on the wizard (the page's setup/projects record, as a file) into clients.json.
+    A new file gets one client per project; an existing one is backed up and only gains names it does not have."""
+    import datetime
+    import os
+    try:
+        doc = json.loads(Path(src).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        fail(f"could not read {src}: {e}")
+    projects = clean_projects((doc or {}).get("projects") if isinstance(doc, dict) else None)
+    if not projects:
+        fail("no usable project names in that record; nothing was written")
+    home = Path(os.environ.get("MORNING_FAIRY_HOME") or Path.home() / ".morning-fairy")
+    path = home / "clients.json"
+    data = {"clients": []}
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        try:
+            data = json.loads(text)
+        except ValueError as e:
+            fail(f"{path} is not valid JSON ({e}); fix it first, nothing was written")
+        if not isinstance(data, dict) or not isinstance(data.setdefault("clients", []), list):
+            fail(f"{path} has no \"clients\" list; nothing was written")
+        bak = path.with_name(f"clients.json.bak-{datetime.date.today().isoformat()}-before-wizard")
+        bak.write_text(text, encoding="utf-8")
+    have = {str(c.get("name", "")).lower() for c in data["clients"] if isinstance(c, dict)}
+    added = [p["name"] for p in projects if p["name"].lower() not in have]
+    data["clients"] += [{"name": p["name"], "patterns": p["folders"], "labels": [p["name"]]}
+                        for p in projects if p["name"] in added]
+    home.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    kept = [p["name"] for p in projects if p["name"] not in added]
+    print(f"ADDED: {', '.join(added) or 'none'}" + (f"; ALREADY THERE: {', '.join(kept)}" if kept else ""))
+    return path
+
 
 WIZ_MOODS = ("calm", "sweat", "happy", "starry")
 WIZ_JS = HERE / "wizard.js"
@@ -211,6 +275,11 @@ def render(doctor, connectors):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "save-projects":
+        if len(argv) < 2:
+            fail("save-projects needs the path of the saved projects record")
+        print(save_projects(argv[1]))
+        return
     if argv and argv[0] == "save-look":
         print(save_look(argv[1] if len(argv) > 1 else ""))
         return
