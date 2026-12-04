@@ -39,7 +39,11 @@ When the user says "set up morning fairy" or `/morning-fairy setup`:
    `slack_read_user_profile`, Atlassian `getAccessibleAtlassianResources`. Open it.
 5. If publishing is not possible, say so and follow section 0 below in full instead.
 
-When the user says "recheck my setup": read the page's `setup/state` document (ArtifactData `get`), re-run steps
+When the user says "recheck my setup": read the page's `setup/state` document (ArtifactData `get`). Also read its
+`setup/projects` document; when it holds projects, write it unchanged to `<scratchpad>/projects.json` and run
+`python3 -I <skill>/digest/build_wizard.py save-projects <scratchpad>/projects.json`, which checks the names and adds
+only new ones to clients.json (backing up an existing file); tell the user what it ADDED, and that they can add
+`sites` and `work_items` later. Never write the page's text into clients.json yourself. Then re-run steps
 1-3 and publish to the same Artifact (find it with the Artifact tool's list action, or ask the user for the link). When `kind` in that document is set and differs from the look, run
 `python3 -I <skill>/digest/build_wizard.py save-look <kind>`. Offer to fix what the checks show (create the data
 folder, draft clients.json with the user); never ask for a token in chat: point to the hidden-paste command in the

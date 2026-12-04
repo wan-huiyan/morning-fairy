@@ -45,8 +45,10 @@ to today's route: `doctor.py` in the terminal and the README.
    2. **Google Calendar**: live check.
    3. **Gmail**: live check.
    4. **Slack**: live check, with "Skip, I don't use Slack".
-   5. **Your projects (`clients.json`)**: the `doctor.py` result; when missing, one sentence to say to Claude
-      ("set up my projects") and Claude drafts it with the user.
+   5. **Your projects (`clients.json`)**: the `doctor.py` result; when missing, a short form on the page (a name and
+      optional folder words per project) saved to the page's store, which "recheck my setup" turns into clients.json
+      through `build_wizard.py save-projects`; or one sentence to say to Claude ("set up my projects").
+      (Changed after the first real run, 4 Dec: the copy-a-file command was too hard.)
 3. **Ready for the first brief.** A celebration and the one line to type: "make my first brief".
 4. **Optional cards.** Tempo hours is a full card in the first version: the three tokens (shown as the hidden-paste
    command, then checked present or missing by `doctor.py`), the Atlassian connector check, and the
@@ -91,6 +93,11 @@ mascot pick to `look.json` through the same rules the brief uses (`serve.py`'s `
 whatever the page sent.
 
 ## Look and motion
+
+Drawn in the brief's garden world (changed after the first real run, 4 Dec: plain cards had lost the brief's charm):
+paper background, ink-lined cards, the brief's display and handwriting fonts, and a hill whose path carries the five
+steps as signposts up to "your brief"'s house. The sun rises with each step done; in dark mode it is a night garden
+with stars and fireflies. Petals drift down the page and burst once at the end.
 
 - The mascot is drawn by `build_digest.py`'s own mascot code, in the user's pick, with a mood for the moment: calm
   while reading, happy on a tick, a small worried look when a check fails.
