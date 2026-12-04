@@ -368,6 +368,12 @@ input{font:inherit;width:100%;min-width:0;padding:8px 10px;border:1.6px solid va
 input::placeholder{color:var(--muted);opacity:.8}
 .prow button{padding:4px 10px;box-shadow:none}
 .hint{font-size:.88rem}
+.combo{position:relative;min-width:0}
+.combo-list{position:absolute;z-index:5;left:0;width:max(100%,min(320px,78vw));top:calc(100% + 4px);margin:0;padding:4px;list-style:none;
+max-height:240px;overflow:auto;background:var(--card);border:1.6px solid var(--ink);border-radius:12px;box-shadow:var(--shadow)}
+.combo-list li{padding:6px 10px;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
+.combo-list li small{display:block;color:var(--muted);font:.75rem ui-monospace,Menlo,monospace}
+.combo-list li:hover,.combo-list li[aria-selected="true"]{background:var(--hill)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chips p{flex-basis:100%;margin:0 0 2px}
 button.chip{padding:3px 10px;font:600 .85rem/1.3 ui-monospace,Menlo,monospace;box-shadow:none;border-style:dashed}
 .gcp{margin-top:12px;border:1.6px dashed var(--ink);border-radius:12px;padding:8px 12px;background:var(--card)}

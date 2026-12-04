@@ -74,6 +74,12 @@
   function splitFolders(line) {
     return String(line || "").split(",").map(function (f) { return f.trim(); }).filter(Boolean);
   }
+  function filterProjects(gcp, query, cap) {
+    var q = String(query || "").trim().toLowerCase();
+    return (Array.isArray(gcp) ? gcp : []).filter(function (g) {
+      return g && (!q || String(g.name).toLowerCase().indexOf(q) >= 0 || String(g.id).toLowerCase().indexOf(q) >= 0);
+    }).slice(0, cap);
+  }
   function addFolderWord(line, word) {
     var words = splitFolders(line);
     if (words.indexOf(word) < 0) words.push(word);
@@ -412,25 +418,57 @@
       var rows = el(doc, "div", "proj");
       var n = 0, lastFolders = null;
       var sug = data.suggest || {}, gcp = Array.isArray(sug.gcp) ? sug.gcp : [], folders = Array.isArray(sug.folders) ? sug.folders : [];
-      var listId = "gcp-list";
-      if (gcp.length && !doc.getElementById(listId)) {
-        var dl = el(doc, "datalist"); dl.id = listId;
-        gcp.forEach(function (g) { var o = el(doc, "option"); o.value = String(g.name || g.id); if (g.name !== g.id) o.label = String(g.id); dl.appendChild(o); });
-        doc.body.appendChild(dl);
+      var comboN = 0;
+      function combo(input) {  // the page's own pick-or-type list (a browser <datalist> does not open inside claude.ai)
+        var wrap = el(doc, "div", "combo"), list = el(doc, "ul", "combo-list"), active = -1, shown = [];
+        var id = "combo-" + (++comboN);
+        list.id = id; list.setAttribute("role", "listbox"); list.hidden = true;
+        input.setAttribute("role", "combobox"); input.setAttribute("aria-controls", id);
+        input.setAttribute("aria-expanded", "false"); input.setAttribute("aria-autocomplete", "list"); input.autocomplete = "off";
+        function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1; }
+        function pickIt(g) { input.value = String(g.name || g.id); close(); }
+        function mark(i) {
+          active = i;
+          Array.prototype.forEach.call(list.children, function (li, k) { li.setAttribute("aria-selected", k === i ? "true" : "false"); });
+          if (i >= 0 && list.children[i]) { input.setAttribute("aria-activedescendant", list.children[i].id); list.children[i].scrollIntoView({ block: "nearest" }); }
+        }
+        function open() {
+          shown = filterProjects(gcp, input.value, 50);
+          list.textContent = "";
+          shown.forEach(function (g, k) {
+            var li = el(doc, "li", "", String(g.name || g.id));
+            li.id = id + "-" + k; li.setAttribute("role", "option");
+            if (g.name && g.name !== g.id) li.appendChild(el(doc, "small", "", String(g.id)));
+            li.addEventListener("mousedown", function (e) { e.preventDefault(); pickIt(g); });  // before the box loses focus
+            list.appendChild(li);
+          });
+          list.hidden = !shown.length; input.setAttribute("aria-expanded", shown.length ? "true" : "false"); active = -1;
+        }
+        input.addEventListener("focus", open);
+        input.addEventListener("input", open);
+        input.addEventListener("blur", function () { setTimeout(close, 120); });
+        input.addEventListener("keydown", function (e) {
+          if (e.key === "ArrowDown") { if (list.hidden) open(); mark(Math.min(active + 1, shown.length - 1)); e.preventDefault(); }
+          else if (e.key === "ArrowUp") { mark(Math.max(active - 1, 0)); e.preventDefault(); }
+          else if (e.key === "Enter" && !list.hidden && active >= 0) { pickIt(shown[active]); e.preventDefault(); }
+          else if (e.key === "Escape") close();
+        });
+        wrap.appendChild(input); wrap.appendChild(list);
+        return wrap;
       }
       function addRow(p) {
         n++;
         var r = el(doc, "div", "prow");
         var name = el(doc, "input"); name.type = "text"; name.maxLength = 40; name.placeholder = "Project, e.g. Acme";
         name.setAttribute("aria-label", "Project name"); name.value = (p && p.name) || "";
-        if (gcp.length) name.setAttribute("list", listId);
+
         var fw = el(doc, "input", "fw"); fw.type = "text"; fw.placeholder = "Folder words, e.g. acme-api, acme-web";
         fw.setAttribute("aria-label", "Folder words for this project (optional)"); fw.value = p && p.folders ? p.folders.join(", ") : "";
         fw.addEventListener("focus", function () { lastFolders = fw; });
         lastFolders = fw;
         var x = button(doc, "✕", false, function () { r.remove(); if (!rows.children.length) addRow(null); });
         x.setAttribute("aria-label", "Remove this project");
-        r.appendChild(name); r.appendChild(fw); r.appendChild(x);
+        r.appendChild(gcp.length ? combo(name) : name); r.appendChild(fw); r.appendChild(x);
         rows.appendChild(r);
         return name;
       }
@@ -658,7 +696,7 @@
 
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
                           nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
-                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, loadProjects: loadProjects,
+                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, filterProjects: filterProjects, loadProjects: loadProjects,
                           saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt, CLOUDS: CLOUDS };
   if (typeof document !== "undefined") start(document);
 })();

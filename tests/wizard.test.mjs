@@ -137,3 +137,15 @@ describe("addFolderWord", () => {
     assert.equal(W.addFolderWord("acme-api, ", "acme-api"), "acme-api");
   });
 });
+
+describe("filterProjects", () => {
+  const gcp = [{ id: "acme-prod-1", name: "Acme Prod" }, { id: "zeta-9", name: "Zeta" }, { id: "acme-dev", name: "acme-dev" }];
+  it("an empty box lists them all, up to the cap", () => {
+    assert.deepEqual(W.filterProjects(gcp, "", 2).map((g) => g.id), ["acme-prod-1", "zeta-9"]);
+  });
+  it("matches the name or the id, ignoring case", () => {
+    assert.deepEqual(W.filterProjects(gcp, "ACME", 9).map((g) => g.id), ["acme-prod-1", "acme-dev"]);
+    assert.deepEqual(W.filterProjects(gcp, "prod-1", 9).map((g) => g.id), ["acme-prod-1"]);
+    assert.deepEqual(W.filterProjects(null, "x", 9), []);
+  });
+});
