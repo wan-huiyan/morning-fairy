@@ -160,6 +160,11 @@ class SaveProjects(unittest.TestCase):
         self.assertEqual(c[0], {"name": "Acme", "patterns": ["acme-api", "/acme-web"], "labels": ["Acme"]})
         self.assertEqual(c[1], {"name": "Admin", "patterns": [], "labels": ["Admin"]})
 
+    def test_a_short_name_gets_no_label_so_it_cannot_claim_other_briefs(self):
+        self.run_with({"projects": [{"name": "AI", "folders": ["ai-tools"]}]})
+        self.assertEqual(self.clients()["clients"], [{"name": "AI", "patterns": ["ai-tools"], "labels": []}])
+        self.assertFalse(list((self.home / "mf").glob("*.tmp-wizard")))
+
     def test_an_existing_file_keeps_everything_and_only_gains_new_names(self):
         (self.home / "mf").mkdir()
         old = {"clients": [{"name": "acme", "patterns": ["/x"], "sites": ["acme"]}], "fill_tempo": {"tempo_url": "u"}}
@@ -260,6 +265,86 @@ class Suggestions(unittest.TestCase):
         self.assertEqual(json.loads(data)["suggest"], sug)
         none = bw.render(DOCTOR, CONN).split('id="wizard-data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(none)["suggest"], {"gcloud": "unknown", "gcp": [], "folders": []})
+
+
+class Tempo(unittest.TestCase):
+    """The Tempo card's Mac steps: tokens present or missing (names only), and the site saved on the page."""
+    def setUp(self):
+        import os
+        import tempfile
+        self.home = Path(tempfile.mkdtemp())
+        self.mf = self.home / "mf"
+        old = os.environ.get("MORNING_FAIRY_HOME")
+        os.environ["MORNING_FAIRY_HOME"] = str(self.mf)
+        self.addCleanup(lambda: os.environ.__setitem__("MORNING_FAIRY_HOME", old) if old is not None
+                        else os.environ.pop("MORNING_FAIRY_HOME", None))
+        for n in ("TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN"):
+            self.addCleanup(os.environ.__setitem__, n, os.environ[n]) if n in os.environ else None
+            os.environ.pop(n, None)
+        self.zshrc = self.home / ".zshrc"
+        self.code = self.home / "code"
+        self.code.mkdir()
+
+    def clients(self, data):
+        self.mf.mkdir(exist_ok=True)
+        (self.mf / "clients.json").write_text(json.dumps(data))
+
+    def test_tokens_report_names_never_values(self):
+        self.zshrc.write_text('export TEMPO_API_TOKEN="tok-SECRET-1"\n')
+        t = bw.tempo_mac(zshrc=self.zshrc, code_dir=self.code)["tokens"]
+        self.assertEqual(t["status"], "missing")
+        self.assertIn("JIRA_EMAIL", t["detail"])
+        self.assertNotIn("TEMPO_API_TOKEN", t["detail"])
+        self.assertNotIn("tok-SECRET-1", json.dumps(t))
+        self.zshrc.write_text("".join(f'export {n}="x{n}"\n' for n in ("TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN")))
+        self.assertEqual(bw.tempo_mac(zshrc=self.zshrc, code_dir=self.code)["tokens"]["status"], "ok")
+
+    def test_route_is_on_only_with_a_jira_site_in_tempo_api(self):
+        self.assertEqual(bw.tempo_mac(zshrc=self.zshrc, code_dir=self.code)["route"]["status"], "off")
+        self.clients({"clients": [], "fill_tempo": {"tempo_url": "u", "tempo_api": {"jira_site": "acme.atlassian.net"}}})
+        r = bw.tempo_mac(zshrc=self.zshrc, code_dir=self.code)["route"]
+        self.assertEqual((r["status"], r["detail"]), ("ok", "on for acme.atlassian.net"))
+
+    def test_the_steps_take_these_statuses(self):
+        mac = {"tokens": {"status": "ok", "detail": "d", "fix": ""}, "route": {"status": "off", "detail": "", "fix": ""}}
+        steps = {t["id"]: t for t in bw.wizard_steps(DOCTOR, CONN, mac)["optional"][0]["steps"]}
+        self.assertEqual((steps["tempo-tokens"]["status"], steps["tempo-route"]["status"]), ("ok", "off"))
+        self.assertEqual(steps["tempo-route"]["title"], "Your Tempo site")
+
+    def save(self, doc):
+        src = self.home / "tempo.json"
+        src.write_text(json.dumps(doc))
+        return bw.save_tempo(src, code_dir=self.code)
+
+    def test_save_tempo_adds_the_block_and_keeps_the_rest(self):
+        self.clients({"clients": [{"name": "a"}], "fill_tempo": {"work_items": "w", "tempo_url": "mine"}})
+        self.save({"jira_site": " https://Acme.atlassian.net/ ", "eu": True})
+        d = json.loads((self.mf / "clients.json").read_text())
+        self.assertEqual(d["clients"], [{"name": "a"}])
+        self.assertEqual(d["fill_tempo"], {"work_items": "w", "tempo_url": "mine",
+                                           "tempo_api": {"jira_site": "acme.atlassian.net", "host": "api.eu.tempo.io"}})
+        self.assertTrue(list(self.mf.glob("clients.json.bak-*")))
+
+    def test_a_new_block_gets_the_timesheet_address_and_a_rerun_writes_nothing(self):
+        self.clients({"clients": []})
+        self.save({"jira_site": "acme.atlassian.net"})
+        d = json.loads((self.mf / "clients.json").read_text())
+        self.assertEqual(d["fill_tempo"]["tempo_url"],
+                         "https://acme.atlassian.net/plugins/servlet/ac/io.tempo.jira/tempo-app#!/my-work/week")
+        before = len(list(self.mf.glob("clients.json.bak-*")))
+        self.save({"jira_site": "acme.atlassian.net"})
+        self.assertEqual(len(list(self.mf.glob("clients.json.bak-*"))), before)
+
+    def test_bad_sites_and_no_clients_file_stop_and_write_nothing(self):
+        for bad in ({"jira_site": "not a site"}, {"jira_site": "x.atlassian.net/../y"}, {}):
+            self.clients({"clients": []})
+            with self.assertRaises(SystemExit):
+                self.save(bad)
+            self.assertNotIn("fill_tempo", json.loads((self.mf / "clients.json").read_text()))
+        (self.mf / "clients.json").unlink()
+        with self.assertRaises(SystemExit):
+            self.save({"jira_site": "acme.atlassian.net"})
+        self.assertFalse((self.mf / "clients.json").exists())
 
 
 if __name__ == "__main__":

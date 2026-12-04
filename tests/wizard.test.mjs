@@ -25,7 +25,7 @@ describe("outcomeFor", () => {
     assert.equal(W.outcomeFor(fail("not_in_manifest")), "allow");
     assert.equal(W.outcomeFor(fail("approval_required")), "allow");
     assert.equal(W.outcomeFor(fail("selection_required")), "choose");
-    for (const c of ["tool_error", "server_unavailable", "upstream_error", "blocked_by_policy", "brand_new_code"])
+    for (const c of ["tool_error", "upstream_error", "blocked_by_policy", "brand_new_code"])
       assert.equal(W.outcomeFor(fail(c)), "failed", c);
   });
 });
@@ -147,5 +147,28 @@ describe("filterProjects", () => {
     assert.deepEqual(W.filterProjects(gcp, "ACME", 9).map((g) => g.id), ["acme-prod-1", "acme-dev"]);
     assert.deepEqual(W.filterProjects(gcp, "prod-1", 9).map((g) => g.id), ["acme-prod-1"]);
     assert.deepEqual(W.filterProjects(null, "x", 9), []);
+  });
+});
+
+describe("cleanSite", () => {
+  it("turns what people paste into a bare Atlassian host, or nothing", () => {
+    assert.equal(W.cleanSite(" https://Acme.atlassian.net/jira/your-work "), "acme.atlassian.net");
+    assert.equal(W.cleanSite("acme.atlassian.net"), "acme.atlassian.net");
+    assert.equal(W.cleanSite("not a site"), "");
+    assert.equal(W.cleanSite("<b>.atlassian.net"), "");
+    assert.equal(W.cleanSite(null), "");
+  });
+});
+
+describe("review fixes", () => {
+  it("maps the runtime's consent and busy codes", () => {
+    assert.equal(W.outcomeFor(fail("not_granted")), "allow");
+    assert.equal(W.outcomeFor(fail("consent_required")), "allow");
+    assert.equal(W.outcomeFor(fail("server_unavailable")), "later");
+  });
+  it("keeps lookDone only with a valid kind", async () => {
+    const db = (d) => ({ doc: () => ({ get: async () => ({ exists: true, data: () => d }) }) });
+    assert.equal((await W.loadState(db({ kind: "nib", steps: {}, lookDone: true }))).lookDone, true);
+    assert.equal((await W.loadState(db({ kind: "clawd", steps: {}, lookDone: true }))).lookDone, undefined);
   });
 });

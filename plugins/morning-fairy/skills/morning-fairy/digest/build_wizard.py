@@ -7,6 +7,8 @@ morning-fairy. Claude runs this, publishes the page as a claude.ai Artifact and 
       each the display name of that claude.ai connector in your session, or null when you have none.
   python3 -I build_wizard.py save-projects projects.json
       Adds the projects typed on the page (its setup/projects record, saved to a file) to clients.json.
+  python3 -I build_wizard.py save-tempo tempo.json
+      Turns on logging through Tempo's API for the Jira site picked on the page (its setup/tempo record).
   python3 -I build_wizard.py save-look ticket|nib|pip
       Saves the mascot picked on the page as your look (look.json in the data folder), through serve.py's own rules.
 
@@ -14,6 +16,7 @@ Secrets are only ever shown as present or missing; no token value reaches the pa
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -56,9 +59,9 @@ def _live(sid, title, server, tool, inp, skippable):
             "server": server or None, "tool": tool, "input": inp, "skippable": skippable}
 
 
-def wizard_steps(doctor, connectors):
+def wizard_steps(doctor, connectors, mac=None):
     """The page's steps: the essentials in order, then the optional cards (Tempo hours in full)."""
-    connectors = connectors or {}
+    connectors, mac = connectors or {}, mac or NO_TEMPO
     ess = []
     for sid in ORDER:
         if sid in MAC:
@@ -72,10 +75,10 @@ def wizard_steps(doctor, connectors):
         card = dict({"id": cid, "title": title, "readme": README + anchor}, **c)
         if cid == "tempo":
             card["steps"] = [
-                _mac("tempo-tokens", "Your Tempo and Jira tokens", doctor, "Tempo buttons"),
+                dict(_mac("tempo-tokens", "Your Tempo and Jira tokens", doctor, "Tempo buttons"), **mac["tokens"]),
                 _live("tempo-atlassian", "The Atlassian connector", connectors.get("atlassian"),
                       "getAccessibleAtlassianResources", {}, False),
-                _mac("tempo-route", "Logging through Tempo's API", doctor, "Tempo buttons")]
+                dict(_mac("tempo-route", "Your Tempo site", doctor, "Tempo buttons"), **mac["route"])]
         cards.append(card)
     return {"essentials": ess, "optional": cards}
 
@@ -128,52 +131,142 @@ def clean_projects(raw):
     return out
 
 
-def save_projects(src, code_dir=HERE):
-    """Write the projects saved on the wizard (the page's setup/projects record, as a file) into clients.json.
-    A new file gets one client per project; an existing one is backed up and only gains names it does not have.
-    A clients.json still beside the code (before 1.17.0) is the starting point, so its projects move home, not vanish.
-    With nothing new to add it writes nothing, and it never overwrites an earlier backup."""
-    import datetime
+def _home():
     import os
+    return Path(os.environ.get("MORNING_FAIRY_HOME") or Path.home() / ".morning-fairy")
+
+
+def _read_doc(src):
     try:
         doc = json.loads(Path(src).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         fail(f"could not read {src}: {e}")
-    projects = clean_projects((doc or {}).get("projects") if isinstance(doc, dict) else None)
-    if not projects:
-        fail("no usable project names in that record; nothing was written")
-    home = Path(os.environ.get("MORNING_FAIRY_HOME") or Path.home() / ".morning-fairy")
-    path = home / "clients.json"
+    return doc if isinstance(doc, dict) else {}
+
+
+def _load_clients(code_dir):
+    """(home clients.json path, the file to start from or None, its data, its text). A clients.json still beside the
+    code (before 1.17.0) is the starting point when home has none, so its projects move home instead of vanishing."""
+    path = _home() / "clients.json"
     legacy = Path(code_dir) / "clients.json"
     base = path if path.exists() else legacy if legacy.exists() else None
-    data = {"clients": []}
-    if base is not None:
-        text = base.read_text(encoding="utf-8")
-        try:
-            data = json.loads(text)
-        except ValueError as e:
-            fail(f"{base} is not valid JSON ({e}); fix it first, nothing was written")
-        if not isinstance(data, dict) or not isinstance(data.setdefault("clients", []), list):
-            fail(f"{base} has no \"clients\" list; nothing was written")
-    have = {str(c.get("name", "")).lower() for c in data["clients"] if isinstance(c, dict)}
-    added = [p["name"] for p in projects if p["name"].lower() not in have]
-    if not added and base == path:
-        print("ADDED: none; ALREADY THERE: " + ", ".join(p["name"] for p in projects))
-        return path
+    if base is None:
+        return path, None, {"clients": []}, ""
+    text = base.read_text(encoding="utf-8")
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        fail(f"{base} is not valid JSON ({e}); fix it first, nothing was written")
+    if not isinstance(data, dict) or not isinstance(data.setdefault("clients", []), list):
+        fail(f"{base} has no \"clients\" list; nothing was written")
+    return path, base, data, text
+
+
+def _write_clients(path, base, data, text):
+    """Back up what was there (never over an earlier backup), then write."""
+    import datetime
+    home = path.parent
+    home.mkdir(parents=True, exist_ok=True)
     if base is not None:
         stem = f"clients.json.bak-{datetime.date.today().isoformat()}-before-wizard"
         bak, n = home / stem, 1
         while bak.exists():
             n += 1
             bak = home / f"{stem}-{n}"
-        home.mkdir(parents=True, exist_ok=True)
         bak.write_text(text, encoding="utf-8")
-    data["clients"] += [{"name": p["name"], "patterns": p["folders"], "labels": [p["name"]]}
-                        for p in projects if p["name"] in added]
-    home.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp-wizard")  # whole-file swap: a crash or a sync at the same moment never leaves half a file
+    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    import os
+    os.replace(tmp, path)
+
+
+def save_projects(src, code_dir=HERE):
+    """Write the projects saved on the wizard (the page's setup/projects record, as a file) into clients.json.
+    A new file gets one client per project; an existing one is backed up and only gains names it does not have.
+    With nothing new to add it writes nothing."""
+    projects = clean_projects(_read_doc(src).get("projects"))
+    if not projects:
+        fail("no usable project names in that record; nothing was written")
+    path, base, data, text = _load_clients(code_dir)
+    have = {str(c.get("name", "")).lower() for c in data["clients"] if isinstance(c, dict)}
+    added = [p["name"] for p in projects if p["name"].lower() not in have]
     kept = [p["name"] for p in projects if p["name"] not in added]
+    if not added and base == path:
+        print("ADDED: none; ALREADY THERE: " + ", ".join(kept))
+        return path
+    # A label is matched as plain text inside a brief's heading and wins over folders, so a short name ("AI", "BU")
+    # would claim other projects' hours: only names of 4 or more characters become labels.
+    data["clients"] += [{"name": p["name"], "patterns": p["folders"], "labels": [p["name"]] if len(p["name"]) >= 4 else []}
+                        for p in projects if p["name"] in added]
+    _write_clients(path, base, data, text)
     print(f"ADDED: {', '.join(added) or 'none'}" + (f"; ALREADY THERE: {', '.join(kept)}" if kept else ""))
+    return path
+
+
+# ---- the Tempo card's Mac steps ----
+
+TEMPO_SECRETS = ("TEMPO_API_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN")
+SITE_RE = re.compile(r"[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}")
+EU_HOST = "api.eu.tempo.io"
+
+
+def clean_site(v):
+    """A bare Jira host from what the page saved: an optional https:// and trailing slash, nothing else."""
+    if not isinstance(v, str):
+        return ""
+    t = re.sub(r"^https?://", "", v.strip().lower()).rstrip("/")
+    return t if len(t) <= 100 and SITE_RE.fullmatch(t) else ""
+
+
+def tempo_mac(zshrc=None, code_dir=HERE):
+    """Whether the three Tempo secrets are set (their names only, never a value) and whether clients.json
+    has fill_tempo.tempo_api.jira_site."""
+    import doctor
+    missing = [n for n in TEMPO_SECRETS if not doctor.secret_present(n, zshrc)]
+    tokens = ({"status": "ok", "detail": "all three are saved on your Mac", "fix": ""} if not missing else
+              {"status": "missing", "detail": "still missing: " + ", ".join(missing), "fix": ""})
+    site = ""
+    for p in (_home() / "clients.json", Path(code_dir) / "clients.json"):
+        if p.exists():
+            try:
+                api = (json.loads(p.read_text(encoding="utf-8")).get("fill_tempo") or {}).get("tempo_api") or {}
+                site = clean_site(api.get("jira_site")) if isinstance(api, dict) else ""
+            except (OSError, ValueError, AttributeError):
+                site = ""
+            break
+    route = {"status": "ok", "detail": f"on for {site}", "fix": ""} if site else {"status": "off", "detail": "", "fix": ""}
+    return {"tokens": tokens, "route": route}
+
+
+NO_TEMPO = {"tokens": {"status": "missing", "detail": "", "fix": ""}, "route": {"status": "off", "detail": "", "fix": ""}}
+
+
+def save_tempo(src, code_dir=HERE):
+    """Turn on Approve and log through Tempo's API with the site picked on the page (its setup/tempo record):
+    fill_tempo.tempo_api.jira_site (and host for EU), plus the timesheet address when fill_tempo has none.
+    Everything else in clients.json stays; nothing is written when it already says this."""
+    doc = _read_doc(src)
+    site = clean_site(doc.get("jira_site"))
+    if not site:
+        fail("that record has no valid Jira site (like your-site.atlassian.net); nothing was written")
+    path, base, data, text = _load_clients(code_dir)
+    if base is None:
+        fail("there is no clients.json yet: save your projects first (step 5), then recheck")
+    before = json.dumps(data, sort_keys=True)
+    ft = data.get("fill_tempo") if isinstance(data.get("fill_tempo"), dict) else {}
+    ft.setdefault("tempo_url", f"https://{site}/plugins/servlet/ac/io.tempo.jira/tempo-app#!/my-work/week")
+    api = ft.get("tempo_api") if isinstance(ft.get("tempo_api"), dict) else {}
+    api["jira_site"] = site
+    if doc.get("eu") is True:
+        api["host"] = EU_HOST
+    elif api.get("host") == EU_HOST:
+        api.pop("host")
+    ft["tempo_api"], data["fill_tempo"] = api, ft
+    if json.dumps(data, sort_keys=True) == before and base == path:
+        print(f"UNCHANGED: Tempo's API route is already on for {site}")
+        return path
+    _write_clients(path, base, data, text)
+    print(f"ON: Tempo's API route for {site}" + (" (EU)" if api.get("host") == EU_HOST else ""))
     return path
 
 
@@ -374,6 +467,9 @@ max-height:240px;overflow:auto;background:var(--card);border:1.6px solid var(--i
 .combo-list li{padding:6px 10px;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}
 .combo-list li small{display:block;color:var(--muted);font:.75rem ui-monospace,Menlo,monospace}
 .combo-list li:hover,.combo-list li[aria-selected="true"]{background:var(--hill)}
+.howto{padding-left:20px;margin:8px 0}.howto li{margin:8px 0}.howto a{color:var(--accent)}
+.check{display:flex;gap:8px;align-items:flex-start;font-size:.9rem;margin-top:6px}.check input{width:auto;accent-color:var(--accent)}
+button.chip[aria-pressed="true"]{background:var(--hill);border-style:solid}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chips p{flex-basis:100%;margin:0 0 2px}
 button.chip{padding:3px 10px;font:600 .85rem/1.3 ui-monospace,Menlo,monospace;box-shadow:none;border-style:dashed}
 .gcp{margin-top:12px;border:1.6px dashed var(--ink);border-radius:12px;padding:8px 12px;background:var(--card)}
@@ -448,13 +544,13 @@ def mascot_symbols():
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + "".join(out) + "</defs></svg>"
 
 
-def data_block(doctor, connectors, suggest=None):
-    data = {"steps": wizard_steps(doctor, connectors), "kinds": list(bd.DRAWN_KINDS), "suggest": suggest or NO_SUGGEST}
+def data_block(doctor, connectors, suggest=None, mac=None):
+    data = {"steps": wizard_steps(doctor, connectors, mac), "kinds": list(bd.DRAWN_KINDS), "suggest": suggest or NO_SUGGEST}
     return json.dumps(data, indent=1).replace("<", "\\u003c")
 
 
-def render(doctor, connectors, suggest=None):
-    return PAGE.format(fonts=FONTS, css=CSS, symbols=mascot_symbols(), scenes=SCENES, data=data_block(doctor, connectors, suggest),
+def render(doctor, connectors, suggest=None, mac=None):
+    return PAGE.format(fonts=FONTS, css=CSS, symbols=mascot_symbols(), scenes=SCENES, data=data_block(doctor, connectors, suggest, mac),
                        js=WIZ_JS.read_text(encoding="utf-8"))
 
 
@@ -464,6 +560,11 @@ def main(argv=None):
         if len(argv) < 2:
             fail("save-projects needs the path of the saved projects record")
         print(save_projects(argv[1]))
+        return
+    if argv and argv[0] == "save-tempo":
+        if len(argv) < 2:
+            fail("save-tempo needs the path of the saved Tempo record")
+        print(save_tempo(argv[1]))
         return
     if argv and argv[0] == "save-look":
         print(save_look(argv[1] if len(argv) > 1 else ""))
@@ -476,7 +577,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     doctor = json.loads(Path(a.doctor).read_text(encoding="utf-8"))
     conn = json.loads(Path(a.connectors).read_text(encoding="utf-8"))
-    Path(a.out).write_text(render(doctor, conn, None if a.no_suggest else suggestions()), encoding="utf-8")
+    Path(a.out).write_text(render(doctor, conn, None if a.no_suggest else suggestions(), tempo_mac()), encoding="utf-8")
     print(a.out)
 
 

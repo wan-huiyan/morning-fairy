@@ -10,6 +10,8 @@
     if (!err) return "ok";
     switch (err.code) {
       case "server_not_connected": case "server_not_found": return "connect";
+      case "not_granted": case "consent_required": return "allow";
+      case "server_unavailable": return "later";
       case "needs_reauth": return "reconnect";
       case "not_in_manifest": case "approval_required": return "allow";
       case "selection_required": return "choose";
@@ -49,7 +51,9 @@
     var steps = {};
     var raw = (o && o.steps) || {};
     Object.keys(raw).forEach(function (k) { if (raw[k] === "done" || raw[k] === "skipped") steps[k] = raw[k]; });
-    return { kind: o && KINDS.indexOf(o.kind) >= 0 ? o.kind : null, steps: steps };
+    var out = { kind: o && KINDS.indexOf(o.kind) >= 0 ? o.kind : null, steps: steps };
+    if (o && o.lookDone === true && out.kind) out.lookDone = true;  // Claude saved this pick as the look already
+    return out;
   }
 
   async function loadState(db) {
@@ -73,6 +77,11 @@
   }
   function splitFolders(line) {
     return String(line || "").split(",").map(function (f) { return f.trim(); }).filter(Boolean);
+  }
+  function cleanSite(v) {  // what people paste ("https://acme.atlassian.net/jira/...") becomes "acme.atlassian.net"
+    if (typeof v !== "string") return "";
+    var t = v.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
+    return t.length <= 100 && /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(t) ? t : "";
   }
   function filterProjects(gcp, query, cap) {
     var q = String(query || "").trim().toLowerCase();
@@ -139,16 +148,17 @@
     slack: { scene: "scene-chat", say: "Slack shows me the threads you are part of. Skip this if your team doesn't use it." },
     projects: { scene: "scene-projects", say: "Last one: which projects do you work on? Then I know which work is which.",
                 ok: "Your projects are set up.", todo: "Your projects file needs a fix first. Say “fix my projects file” to Claude." },
-    "tempo-tokens": { scene: "scene-projects", say: "Tempo needs two tokens saved on your Mac: one from Tempo, one from Jira.",
-                      ok: "Your tokens are saved.", todo: "Follow the hidden-paste steps in the README's Tempo section, so no token ever goes through a chat." },
+    "tempo-tokens": { scene: "scene-projects", say: "To log hours for you, I need two keys from Tempo and Jira, kept on your Mac. Never paste them into a chat.",
+                      ok: "Your tokens are saved." },
     "tempo-atlassian": { scene: "scene-plug", say: "The Atlassian connector lets me read your Jira work items." },
-    "tempo-route": { scene: "scene-folder", say: "Finally, tell morning fairy to log hours through Tempo's own API.",
-                     ok: "Logging through Tempo's API is on.", todo: "Say “turn on the Tempo API route” to Claude." }
+    "tempo-route": { scene: "scene-calendar", say: "Last bit: which Jira site holds your Tempo timesheet?",
+                     ok: "Hours go straight into Tempo now, no browser needed." }
   };
   var SAY = {
     connect: function (n) { return "I can't see " + n + " yet. In claude.ai, open Settings → Connectors, add " + n + ", then check again."; },
     reconnect: function (n) { return n + " needs signing in again. In claude.ai, open Settings → Connectors and reconnect it."; },
     allow: function () { return "This page needs your OK to ask that connector one read-only question."; },
+    later: function (n) { return n + " is busy right now. Wait a moment, then check again."; },
     choose: function () { return "You have more than one of these. Pick which one to use in the prompt claude.ai shows, then check again."; }
   };
 
@@ -202,7 +212,7 @@
     var walker = null;
     var busy = false;  // one step change at a time: a double click must not skip a step
     var loaded = false;  // cards stay inert until the saved progress is read
-    var projectsSaved = false, celebrated = false;
+    var projectsSaved = false, celebrated = false, atlSites = [];
 
     function show(name) {
       Object.keys(screens).forEach(function (k) { screens[k].hidden = k !== name; });
@@ -332,7 +342,7 @@
       var row = el(doc, "div", "picks");
       data.kinds.forEach(function (k) {
         var b = button(doc, "", false, async function () {
-          state.kind = k; await save(); drawTrail();
+          state.kind = k; delete state.lookDone; await save(); drawTrail();
           Array.prototype.forEach.call(row.children, function (c) {
             c.setAttribute("aria-pressed", "false");
             c.replaceChild(svgUse(doc, "w-" + c.dataset.kind + "-calm", null, NAMES[c.dataset.kind]), c.firstChild);
@@ -411,6 +421,68 @@
       d.appendChild(ol);
       d.appendChild(el(doc, "p", "hint muted", "Only reads the list of project names; nothing in Google Cloud is changed."));
       return d;
+    }
+    function link(text, href) {
+      var a = el(doc, "a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; return a;
+    }
+    function tokenSteps(bubble, btns, face, s) {
+      face("calm");
+      if (s.detail) bubble.appendChild(el(doc, "p", "status bad", s.detail.charAt(0).toUpperCase() + s.detail.slice(1) + "."));
+      var ol = el(doc, "ol", "howto");
+      var a = el(doc, "li", "", "In Tempo, open Settings → API Integration → New Token. Copy the token it shows.");
+      var b = el(doc, "li", "", "Make a Jira API token at ");
+      b.appendChild(link("id.atlassian.com", "https://id.atlassian.com/manage-profile/security/api-tokens"));
+      b.appendChild(doc.createTextNode(" (Create API token). Copy it too."));
+      var cmd = "for n in TEMPO_API_TOKEN JIRA_EMAIL JIRA_API_TOKEN; do read -s \"v?$n: \" && echo && echo \"export $n=\\\"$v\\\"\" >> ~/.zshrc; done; unset v";
+      var c = el(doc, "li", "", "Open Terminal, paste this and press Return. It asks for the Tempo token, your Jira email and the Jira token, one at a time, and hides what you paste: ");
+      c.appendChild(el(doc, "p", "fix", cmd));
+      c.appendChild(copyButton(cmd));
+      var d = el(doc, "li", "", "Say ");
+      d.appendChild(el(doc, "code", "", "recheck my setup"));
+      d.appendChild(doc.createTextNode(" to Claude. It checks that the three are there, never what they say."));
+      [a, b, c, d].forEach(function (li) { ol.appendChild(li); });
+      bubble.appendChild(ol);
+      btns.appendChild(button(doc, "Skip for now", false, function () { advance("skipped"); }));
+    }
+    function tempoSiteForm(bubble, status, btns, face, cheer) {
+      face("calm");
+      var box = el(doc, "div", "proj"), picked = "";
+      var input = el(doc, "input"); input.type = "text"; input.placeholder = "your-site.atlassian.net";
+      input.setAttribute("aria-label", "Your Jira site");
+      if (atlSites.length) {
+        box.appendChild(el(doc, "p", "hint", "Your Atlassian connector reaches these. Tap the one with your timesheet:"));
+        var chips = el(doc, "div", "chips");
+        atlSites.forEach(function (site) {
+          var c = button(doc, site, false, function () {
+            input.value = site;
+            Array.prototype.forEach.call(chips.children, function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
+          });
+          c.className = "chip"; c.setAttribute("aria-pressed", "false");
+          chips.appendChild(c);
+        });
+        box.appendChild(chips);
+        box.appendChild(el(doc, "p", "hint muted", "Or type it:"));
+      } else {
+        box.appendChild(el(doc, "p", "hint", "It’s the start of your Jira address, like acme.atlassian.net."));
+      }
+      box.appendChild(input);
+      var eu = el(doc, "label", "check"), cb = el(doc, "input"); cb.type = "checkbox";
+      eu.appendChild(cb); eu.appendChild(doc.createTextNode(" My company’s Tempo is hosted in the EU (not sure? leave it off)"));
+      box.appendChild(eu);
+      bubble.appendChild(box);
+      var go = button(doc, "Save my Tempo site", true, async function () {
+        picked = cleanSite(input.value);
+        if (!picked) { face("sweat"); status.className = "status bad"; status.textContent = "That doesn’t look like a Jira site. It ends in .atlassian.net, usually."; return; }
+        go.disabled = true;
+        var ok = false;
+        try { if (db) { await db.doc("setup/tempo").set({ jira_site: picked, eu: !!cb.checked }); ok = true; } } catch (e) { ok = false; }
+        go.disabled = false;
+        if (!ok) { face("sweat"); status.className = "status bad"; status.textContent = "I couldn’t keep it on this page. Tell Claude: use " + picked + " for Tempo."; return; }
+        box.remove();
+        cheer("✓ Saved " + picked + ". Say “recheck my setup” and Claude turns it on.", true);
+      });
+      btns.appendChild(go);
+      btns.appendChild(button(doc, "Skip for now", false, function () { advance("skipped"); }));
     }
     function projectsForm(bubble, status, btns, face, cheer) {
       face("calm");
@@ -567,6 +639,10 @@
 
       if (s.id === "projects" && s.status === "off") {  // no file yet: type them here. A broken file keeps the doctor's fix.
         projectsForm(bubble, status, btns, face, cheer);
+      } else if (s.id === "tempo-tokens" && s.status !== "ok") {
+        tokenSteps(bubble, btns, face, s);
+      } else if (s.id === "tempo-route" && s.status !== "ok") {
+        tempoSiteForm(bubble, status, btns, face, cheer);
       } else if (s.kind === "mac") {
         if (s.status === "ok") cheer("✓ " + (copy.ok || "Done."));
         else {
@@ -589,6 +665,7 @@
           if (r.outcome === "ok") {
             cheer("✓ Connected.", true);
             if (r.sites && r.sites.length) {
+              atlSites = r.sites.map(cleanSite).filter(Boolean);
               bubble.appendChild(el(doc, "p", "muted", "It reaches these sites:"));
               var ul = el(doc, "ul", "sites");
               r.sites.forEach(function (u) { ul.appendChild(el(doc, "li", "", u)); });
@@ -653,7 +730,7 @@
         if (c.detail && !c.steps) d.appendChild(el(doc, "p", "muted", c.detail));
         if (c.steps) {
           var go = button(doc, c.status === "ok" ? "Check it" : "Set it up", false, function () {
-            if (!loaded) return;
+            if (!loaded || busy || !state.kind) return;  // not before a guide is picked, nor mid-step
             c.steps.forEach(function (t) { delete state.steps[t.id]; });  // a card always walks its steps again
             begin(c.steps, 0, home);
           });
@@ -696,7 +773,7 @@
 
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
                           nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
-                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, filterProjects: filterProjects, loadProjects: loadProjects,
+                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, filterProjects: filterProjects, cleanSite: cleanSite, loadProjects: loadProjects,
                           saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt, CLOUDS: CLOUDS };
   if (typeof document !== "undefined") start(document);
 })();
