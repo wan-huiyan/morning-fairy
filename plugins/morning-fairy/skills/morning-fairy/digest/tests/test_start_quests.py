@@ -281,6 +281,14 @@ class AppLaunch(Config, unittest.TestCase):
         self.assertLess(len(q), 500)
         self.assertEqual(self.link(str(self.root / "alpha"), "y" * serve.APP_PROMPT_MAX)["q"][0], "y" * serve.APP_PROMPT_MAX)
 
+    def test_odd_text_and_a_failed_open(self):
+        q = self.link(str(self.root / "alpha"), "a \ud800 b")  # a lone surrogate, as JSON from mail can carry
+        self.assertEqual(q["q"], ["a ? b"])
+        with mock.patch.object(serve.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "open")):
+            with self.assertRaises(subprocess.CalledProcessError):
+                serve.launch_claude(str(self.root), "z" * (serve.APP_PROMPT_MAX + 1))
+        self.assertEqual(list((self.tmp / "home" / "runs" / "launch").glob("task-*.txt")), [])
+
     def test_open_in_terminal_wins_over_the_app(self):
         self.use_start(self.root, self.tmp, open_in="terminal")
         with mock.patch.object(serve.subprocess, "run") as run:
