@@ -134,6 +134,14 @@ class Report(unittest.TestCase):
         with mock.patch.object(doctor, "checks", return_value=bad), redirect_stdout(io.StringIO()):
             self.assertEqual(doctor.main([]), 1)
 
+    def test_the_closing_line_points_at_the_wizard(self):
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(doctor, "check_helper",
+                                                     return_value=doctor.item("optional", "Local helper", doctor.OFF, "x")):
+            doctor.main([])
+        self.assertIn("set up morning fairy", out.getvalue())
+        self.assertIn("mascot", out.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()
