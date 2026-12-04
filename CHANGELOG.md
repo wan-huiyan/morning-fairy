@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.31.1** (2026-12-04): the wizard's Tempo site step shows the site you saved (and its EU tick) again after a
+  reload, until "recheck my setup" turns it on.
 - **1.31.0** (2026-12-04): a setup wizard. Say "set up morning fairy" and Claude publishes a page where the mascot you
   pick walks you through the essentials, checking each connector live with one read-only call and showing only
   connected or not, then offers Tempo hours and the other extras as cards. Steps on your Mac come from `doctor.py`;

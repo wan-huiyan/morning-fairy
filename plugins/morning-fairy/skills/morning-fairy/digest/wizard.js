@@ -83,6 +83,15 @@
     var t = v.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
     return t.length <= 100 && /^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(t) ? t : "";
   }
+  async function loadTempo(db) {  // the site saved on the Tempo step, so a reload before "recheck" still shows it
+    var none = { jira_site: "", eu: false };
+    if (!db) return none;
+    try {
+      var snap = await db.doc("setup/tempo").get(), d = snap.exists ? snap.data() || {} : {};
+      var site = cleanSite(d.jira_site);
+      return site ? { jira_site: site, eu: d.eu === true } : none;
+    } catch (e) { return none; }
+  }
   function filterProjects(gcp, query, cap) {
     var q = String(query || "").trim().toLowerCase();
     return (Array.isArray(gcp) ? gcp : []).filter(function (g) {
@@ -450,12 +459,12 @@
     }
     function tempoSiteForm(bubble, status, btns, face, cheer) {
       face("calm");
-      var box = el(doc, "div", "proj"), picked = "";
+      var box = el(doc, "div", "proj"), picked = "", chips = null;
       var input = el(doc, "input"); input.type = "text"; input.placeholder = "your-site.atlassian.net";
       input.setAttribute("aria-label", "Your Jira site");
       if (atlSites.length) {
         box.appendChild(el(doc, "p", "hint", "Your Atlassian connector reaches these. Tap the one with your timesheet:"));
-        var chips = el(doc, "div", "chips");
+        chips = el(doc, "div", "chips");
         atlSites.forEach(function (site) {
           var c = button(doc, site, false, function () {
             input.value = site;
@@ -474,6 +483,12 @@
       eu.appendChild(cb); eu.appendChild(doc.createTextNode(" My company’s Tempo is hosted in the EU (not sure? leave it off)"));
       box.appendChild(eu);
       bubble.appendChild(box);
+      loadTempo(db).then(function (saved) {
+        if (!saved.jira_site || input.value) return;  // never over what the user is typing
+        input.value = saved.jira_site; cb.checked = saved.eu;
+        if (chips) Array.prototype.forEach.call(chips.children, function (x) { x.setAttribute("aria-pressed", x.textContent === saved.jira_site ? "true" : "false"); });
+        status.className = "status"; status.textContent = "You saved this one. Say “recheck my setup” to turn it on, or change it and save again.";
+      });
       var go = button(doc, "Save my Tempo site", true, async function () {
         picked = cleanSite(input.value);
         if (!picked) { face("sweat"); status.className = "status bad"; status.textContent = "That doesn’t look like a Jira site. It ends in .atlassian.net, usually."; return; }
@@ -777,7 +792,7 @@
 
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
                           nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
-                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, filterProjects: filterProjects, cleanSite: cleanSite, loadProjects: loadProjects,
+                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, filterProjects: filterProjects, cleanSite: cleanSite, loadTempo: loadTempo, loadProjects: loadProjects,
                           saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt, CLOUDS: CLOUDS };
   if (typeof document !== "undefined") start(document);
 })();
