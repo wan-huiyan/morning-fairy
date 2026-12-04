@@ -81,6 +81,23 @@ def wizard_steps(doctor, connectors):
 sys.path.insert(0, str(HERE))  # -I leaves the script's own folder off the path
 import build_digest as bd  # noqa: E402  the brief's own mascot drawing code
 
+
+def fail(msg):
+    print(f"STOP: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+def save_look(kind):
+    """Save the mascot picked on the wizard as the look, keeping every other look value, through serve.py's rules."""
+    import serve
+    if kind not in bd.DRAWN_KINDS:
+        fail(f"the mascot must be one of {', '.join(bd.DRAWN_KINDS)}, not {kind!r}")
+    look = dict(bd.read_look(serve.DIGEST / "look.json") or bd.LOOK_DEFAULT, mascot=kind)
+    clean = serve.clean_look(look)
+    if clean is None:
+        fail("that look did not pass the look rules; nothing was saved")
+    return serve.write_look(clean)
+
 WIZ_MOODS = ("calm", "sweat", "happy", "starry")
 WIZ_JS = HERE / "wizard.js"
 
@@ -190,6 +207,9 @@ def render(doctor, connectors):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "save-look":
+        print(save_look(argv[1] if len(argv) > 1 else ""))
+        return
     p = argparse.ArgumentParser(description="Build the setup wizard page.")
     p.add_argument("--doctor", required=True)
     p.add_argument("--connectors", required=True)

@@ -102,5 +102,31 @@ class Page(unittest.TestCase):
         self.assertTrue((d / "w.html").read_text().startswith("<!doctype html>"))
 
 
+class SaveLook(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import serve
+        self.serve, self.old = serve, serve.DIGEST
+        serve.DIGEST = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: setattr(serve, "DIGEST", self.old))
+
+    def test_a_drawn_kind_is_saved_with_the_other_look_values_kept(self):
+        (self.serve.DIGEST / "look.json").write_text(json.dumps(dict(bw.bd.LOOK_DEFAULT, line="thick", mascot="ticket")))
+        path = bw.save_look("nib")
+        look = json.loads(path.read_text())
+        self.assertEqual((look["mascot"], look["line"]), ("nib", "thick"))
+
+    def test_with_no_look_yet_it_starts_from_the_default(self):
+        look = json.loads(bw.save_look("pip").read_text())
+        self.assertEqual(look["mascot"], "pip")
+        self.assertEqual(look["animal"], bw.bd.LOOK_DEFAULT["animal"])
+
+    def test_anything_else_stops_and_writes_nothing(self):
+        for bad in ("clawd", "<img>", ""):
+            with self.assertRaises(SystemExit):
+                bw.main(["save-look", bad])
+        self.assertFalse((self.serve.DIGEST / "look.json").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
