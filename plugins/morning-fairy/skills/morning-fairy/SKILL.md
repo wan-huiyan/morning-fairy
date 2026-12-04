@@ -37,15 +37,19 @@ When the user says "set up morning fairy" or `/morning-fairy setup`:
 4. Publish it as an Artifact with `capabilities: {"db": {}, "mcp": {"servers": [...]}}`, one server entry per
    non-null connector with only its check tool: Google Calendar `list_calendars`, Gmail `list_labels`, Slack
    `slack_read_user_profile`, Atlassian `getAccessibleAtlassianResources`. Open it.
-5. If publishing is not possible, say so and walk the user through `doctor.py` and the README instead.
+5. If publishing is not possible, say so and follow section 0 below in full instead.
 
 When the user says "recheck my setup": read the page's `setup/state` document (ArtifactData `get`), re-run steps
-1-3 and publish to the same Artifact. When `kind` in that document is set and differs from the look, run
+1-3 and publish to the same Artifact (find it with the Artifact tool's list action, or ask the user for the link). When `kind` in that document is set and differs from the look, run
 `python3 -I <skill>/digest/build_wizard.py save-look <kind>`. Offer to fix what the checks show (create the data
 folder, draft clients.json with the user); never ask for a token in chat: point to the hidden-paste command in the
 README's Tempo section.
 
+The wizard covers the checks only. When its essentials are green, continue with section 0 from step 3 (routine prompt, first brief, Dock app, schedule) and skip its steps 1 and 2. If the page cannot be published, follow section 0 in full.
+
 ## 0. First-time setup ("set up morning fairy")
+
+When the Artifact tool is available, start with "Setup with your mascot" above; it replaces steps 1 and 2 here.
 
 Run this when the owner asks to set up or install morning-fairy, or when a run finds no `<home>/routine-prompt.md`
 and no earlier brief. `<skill>` is the folder this SKILL.md was loaded from: use that exact path, never search for

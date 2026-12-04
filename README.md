@@ -154,7 +154,7 @@ instead; its stickers load from the artist's repository as you read this page an
 
 ### Set up with your mascot (since 1.31.0)
 
-Say **"set up morning fairy"** in Claude Code. Claude checks your Mac, then opens a page where the mascot you pick
+After installing (step 1 below), say **"set up morning fairy"** in Claude Code. Claude checks your Mac, then opens a page where the mascot you pick
 walks you through the essentials one step at a time (your data folder, Google Calendar, Gmail, Slack, your projects)
 and checks each one for real: the page asks each connector one harmless read-only question and shows only "connected"
 or not, never your mail, events or messages. Tempo hours and the other extras wait as cards for whenever you want
