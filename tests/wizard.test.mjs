@@ -129,3 +129,11 @@ describe("the hill's geometry", () => {
     assert.notDeepEqual(clash(old), []);
   });
 });
+
+describe("addFolderWord", () => {
+  it("appends a picked folder to the typed line once", () => {
+    assert.equal(W.addFolderWord("", "acme-api"), "acme-api");
+    assert.equal(W.addFolderWord("acme-api", "acme-web"), "acme-api, acme-web");
+    assert.equal(W.addFolderWord("acme-api, ", "acme-api"), "acme-api");
+  });
+});

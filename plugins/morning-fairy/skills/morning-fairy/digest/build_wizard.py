@@ -177,6 +177,85 @@ def save_projects(src, code_dir=HERE):
     return path
 
 
+# ---- names to pick from on step 5 (read-only: gcloud lists, Claude Code's own session logs) ----
+
+def _run(cmd, timeout=30):
+    import subprocess
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+
+
+def gcloud_projects(run=_run, which=None):
+    """{"gcloud": missing | signed_out | error | ok, "gcp": [{"id", "name"}]}. The signed-in account is never kept."""
+    import shutil
+    if not (which or shutil.which)("gcloud"):
+        return {"gcloud": "missing", "gcp": []}
+    code, out = run(["gcloud", "auth", "list", "--filter=status:ACTIVE", "--format=value(account)"], 20)
+    if code or not out.strip():
+        return {"gcloud": "signed_out", "gcp": []}
+    code, out = run(["gcloud", "projects", "list", "--format=value(projectId,name)", "--limit=300"], 40)
+    if code:
+        return {"gcloud": "error", "gcp": []}
+    gcp, seen = [], set()
+    for row in out.splitlines():
+        pid, _, name = row.partition("\t")
+        pid, name = _tidy(pid, 40), _tidy(name, 40) or _tidy(pid, 40)
+        if pid and pid not in seen:
+            seen.add(pid)
+            gcp.append({"id": pid, "name": name})
+    return {"gcloud": "ok", "gcp": gcp}
+
+
+def _project_word(cwd):
+    """The folder name that says which project a session was for: a Claude Code worktree counts as its repo, and
+    the home folder, its direct children (~/Documents) and app scratch space (~/Library/...) say nothing."""
+    p, home = Path(cwd), Path.home()
+    parts = p.parts
+    if ".claude" in parts and "worktrees" in parts:
+        p = Path(*parts[:parts.index(".claude")])
+    if home in (p, p.parent) or (home / "Library") in p.parents or p.name.startswith("."):
+        return ""
+    return _tidy(p.name, 60)
+
+
+def recent_folders(root=None, cap=24):
+    """The last part of each Claude Code session's working folder, newest first: words that tie work to a project."""
+    root = Path(root) if root else Path.home() / ".claude" / "projects"
+    newest = []
+    for d in root.iterdir() if root.is_dir() else []:
+        logs = sorted(d.glob("*.jsonl"), key=lambda f: f.stat().st_mtime, reverse=True) if d.is_dir() else []
+        if logs:
+            newest.append((logs[0].stat().st_mtime, logs[0]))
+    out = []
+    for _, f in sorted(newest, reverse=True):
+        try:
+            with f.open(encoding="utf-8", errors="replace") as fh:
+                for _n, line in zip(range(200), fh):
+                    if '"cwd"' not in line:
+                        continue
+                    cwd = json.loads(line).get("cwd")
+                    break
+                else:
+                    cwd = None
+        except (OSError, ValueError, AttributeError):
+            cwd = None
+        word = _project_word(cwd) if isinstance(cwd, str) else ""
+        if word and word not in out:
+            out.append(word)
+        if len(out) >= cap:
+            break
+    return out
+
+
+def suggestions():
+    return dict(gcloud_projects(), folders=recent_folders())
+
+
+NO_SUGGEST = {"gcloud": "unknown", "gcp": [], "folders": []}
+
 WIZ_MOODS = ("calm", "sweat", "happy", "starry")
 WIZ_JS = HERE / "wizard.js"
 
@@ -289,6 +368,11 @@ input{font:inherit;width:100%;min-width:0;padding:8px 10px;border:1.6px solid va
 input::placeholder{color:var(--muted);opacity:.8}
 .prow button{padding:4px 10px;box-shadow:none}
 .hint{font-size:.88rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.chips p{flex-basis:100%;margin:0 0 2px}
+button.chip{padding:3px 10px;font:600 .85rem/1.3 ui-monospace,Menlo,monospace;box-shadow:none;border-style:dashed}
+.gcp{margin-top:12px;border:1.6px dashed var(--ink);border-radius:12px;padding:8px 12px;background:var(--card)}
+.gcp summary{cursor:pointer;font:600 1.25rem/1.2 var(--hand)}.gcp ul,.gcp ol{padding-left:20px;margin:6px 0}
+.gcp li{margin:4px 0}.gcp a{color:var(--accent)}.gcp button{padding:2px 10px;box-shadow:none;font-size:.85rem}
 @media (max-width:520px){.prow{grid-template-columns:minmax(0,1fr) auto}.prow .fw{grid-column:1/-1;grid-row:2}
 .stage{display:block}.guide{display:block;width:58px;height:58px;margin:0 0 4px 6px}
 .bubble::before{left:24px;top:-9px;bottom:auto;transform:rotate(135deg)}.say{font-size:1.35rem}
@@ -358,13 +442,13 @@ def mascot_symbols():
     return '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + "".join(out) + "</defs></svg>"
 
 
-def data_block(doctor, connectors):
-    data = {"steps": wizard_steps(doctor, connectors), "kinds": list(bd.DRAWN_KINDS)}
+def data_block(doctor, connectors, suggest=None):
+    data = {"steps": wizard_steps(doctor, connectors), "kinds": list(bd.DRAWN_KINDS), "suggest": suggest or NO_SUGGEST}
     return json.dumps(data, indent=1).replace("<", "\\u003c")
 
 
-def render(doctor, connectors):
-    return PAGE.format(fonts=FONTS, css=CSS, symbols=mascot_symbols(), scenes=SCENES, data=data_block(doctor, connectors),
+def render(doctor, connectors, suggest=None):
+    return PAGE.format(fonts=FONTS, css=CSS, symbols=mascot_symbols(), scenes=SCENES, data=data_block(doctor, connectors, suggest),
                        js=WIZ_JS.read_text(encoding="utf-8"))
 
 
@@ -382,10 +466,11 @@ def main(argv=None):
     p.add_argument("--doctor", required=True)
     p.add_argument("--connectors", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--no-suggest", action="store_true", help="leave out the Google Cloud and folder suggestions")
     a = p.parse_args(argv)
     doctor = json.loads(Path(a.doctor).read_text(encoding="utf-8"))
     conn = json.loads(Path(a.connectors).read_text(encoding="utf-8"))
-    Path(a.out).write_text(render(doctor, conn), encoding="utf-8")
+    Path(a.out).write_text(render(doctor, conn, None if a.no_suggest else suggestions()), encoding="utf-8")
     print(a.out)
 
 

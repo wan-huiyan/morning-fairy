@@ -6,7 +6,9 @@
   "recheck my setup" re-runs them. The pick becomes your brief's look. The page is drawn in the brief's garden: the
   steps are signposts on a hill path to your brief's house, the sun rises as you go (a night garden in dark mode),
   and petals drift. Your projects are typed on the page and "recheck my setup" writes them into clients.json
-  (`build_wizard.py save-projects`), so nobody copies a file by hand. New: `digest/build_wizard.py`, `digest/wizard.js`.
+  (`build_wizard.py save-projects`), so nobody copies a file by hand. The project box lists your Google Cloud
+  projects to pick from, and the folders of your recent Claude Code sessions are one tap away; without Google Cloud,
+  a folded note says what signing in gives you (the list, and the Cloud spend chapter) and how. New: `digest/build_wizard.py`, `digest/wizard.js`.
 - **1.30.0** (2026-12-04): a billable work item that rolls every month. On the Tempo API route, `tempo_day.py add` puts
   a worklog on a month-titled item ("December 2026 Support - ...") onto the same project's item for the worklog's own
   month and prints `MOVED`, or stops when there is no such item or two; `tempo_day.py sync <date>` points clients.json

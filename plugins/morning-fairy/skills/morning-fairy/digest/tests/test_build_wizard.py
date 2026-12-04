@@ -105,7 +105,7 @@ class Page(unittest.TestCase):
         d = Path(tempfile.mkdtemp())
         (d / "doc.json").write_text(json.dumps(DOCTOR))
         (d / "conn.json").write_text(json.dumps(CONN))
-        bw.main(["--doctor", str(d / "doc.json"), "--connectors", str(d / "conn.json"), "--out", str(d / "w.html")])
+        bw.main(["--doctor", str(d / "doc.json"), "--connectors", str(d / "conn.json"), "--out", str(d / "w.html"), "--no-suggest"])
         self.assertTrue((d / "w.html").read_text().startswith("<title>Morning fairy setup</title>"))
 
 
@@ -208,6 +208,58 @@ class SaveProjects(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_with({"projects": [{"name": "Acme"}]})
         self.assertEqual((self.home / "mf" / "clients.json").read_text(), "{not json")
+
+
+class Suggestions(unittest.TestCase):
+    """Names to pick from on step 5: Google Cloud projects (read-only gcloud calls) and recent Claude Code folders."""
+    def fake(self, answers):
+        calls = []
+        def run(cmd, timeout=30):
+            calls.append(cmd[:3])
+            return answers.get(cmd[1], (1, ""))
+        return run, calls
+
+    def test_no_gcloud_means_missing_and_nothing_is_run(self):
+        run, calls = self.fake({})
+        self.assertEqual(bw.gcloud_projects(run=run, which=lambda t: None), {"gcloud": "missing", "gcp": []})
+        self.assertEqual(calls, [])
+
+    def test_signed_out_stops_before_listing(self):
+        run, calls = self.fake({"auth": (0, "\n")})
+        self.assertEqual(bw.gcloud_projects(run=run, which=lambda t: "/x")["gcloud"], "signed_out")
+        self.assertEqual(len(calls), 1)
+
+    def test_projects_are_listed_by_name_with_the_id_kept(self):
+        run, _ = self.fake({"auth": (0, "me@example.com\n"),
+                            "projects": (0, "acme-prod-1\tAcme Prod\nbare-id\t\nacme-prod-1\tAcme Prod\n\tjunk\n")})
+        g = bw.gcloud_projects(run=run, which=lambda t: "/x")
+        self.assertEqual(g, {"gcloud": "ok", "gcp": [{"id": "acme-prod-1", "name": "Acme Prod"}, {"id": "bare-id", "name": "bare-id"}]})
+        self.assertNotIn("me@example.com", json.dumps(g))  # the account never reaches the page
+
+    def test_a_listing_that_fails_says_so(self):
+        run, _ = self.fake({"auth": (0, "me@example.com\n")})
+        self.assertEqual(bw.gcloud_projects(run=run, which=lambda t: "/x"), {"gcloud": "error", "gcp": []})
+
+    def test_recent_folders_come_from_each_sessions_working_folder_newest_first(self):
+        import os
+        import tempfile
+        root = Path(tempfile.mkdtemp())
+        for i, (d, cwd) in enumerate([("a", "/w/acme-api"), ("b", "/w/zephyr"), ("c", str(Path.home())), ("c2", str(Path.home() / "Documents")), ("d", "/w/acme-api"),
+                                         ("e", "/w/zephyr/.claude/worktrees/nifty-feynman-6176f5"),
+                                         ("f", str(Path.home() / "Library/App/scratch-2026-11-16-155ff7"))]):
+            (root / d).mkdir()
+            f = root / d / "s.jsonl"
+            f.write_text('{"type":"summary"}\n' + json.dumps({"cwd": cwd}) + "\n")
+            os.utime(f, (1000 + i, 1000 + i))
+        self.assertEqual(bw.recent_folders(root), ["zephyr", "acme-api"])  # e (a zephyr worktree) is the newest
+        self.assertEqual(bw.recent_folders(root / "nope"), [])
+
+    def test_the_page_carries_them_and_works_without(self):
+        sug = {"gcloud": "ok", "gcp": [{"id": "x</script>", "name": "X"}], "folders": ["acme-api"]}
+        data = bw.render(DOCTOR, CONN, sug).split('id="wizard-data">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(data)["suggest"], sug)
+        none = bw.render(DOCTOR, CONN).split('id="wizard-data">', 1)[1].split("</script>", 1)[0]
+        self.assertEqual(json.loads(none)["suggest"], {"gcloud": "unknown", "gcp": [], "folders": []})
 
 
 if __name__ == "__main__":

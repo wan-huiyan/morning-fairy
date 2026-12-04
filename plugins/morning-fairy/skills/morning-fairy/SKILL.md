@@ -34,6 +34,9 @@ When the user says "set up morning fairy" or `/morning-fairy setup`:
    of that claude.ai connector in this session (Google Calendar, Gmail, Slack, the Atlassian one), or null when this
    session has none. Use the names exactly as the session lists them.
 3. Run `python3 -I <skill>/digest/build_wizard.py --doctor <scratchpad>/doctor.json --connectors <scratchpad>/connectors.json --out <scratchpad>/setup-wizard.html`.
+   It also fills step 5's suggestions, read-only: the user's Google Cloud project names (`gcloud projects list`,
+   when gcloud is installed and signed in; the signed-in account is never put on the page) and the folders of their
+   recent Claude Code sessions (a worktree counts as its repo). `--no-suggest` leaves both out.
 4. Publish it as an Artifact with `capabilities: {"db": {}, "mcp": {"servers": [...]}}`, one server entry per
    non-null connector with only its check tool: Google Calendar `list_calendars`, Gmail `list_labels`, Slack
    `slack_read_user_profile`, Atlassian `getAccessibleAtlassianResources`. Open it.

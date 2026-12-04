@@ -74,6 +74,11 @@
   function splitFolders(line) {
     return String(line || "").split(",").map(function (f) { return f.trim(); }).filter(Boolean);
   }
+  function addFolderWord(line, word) {
+    var words = splitFolders(line);
+    if (words.indexOf(word) < 0) words.push(word);
+    return words.join(", ");
+  }
   function cleanProjects(list) {
     var out = [], seen = {};
     (Array.isArray(list) ? list : []).forEach(function (p) {
@@ -369,18 +374,60 @@
       });
       return b;
     }
+    function gcloudHelp(state) {  // folded away: most people never need it
+      var d = el(doc, "details", "gcp");
+      d.appendChild(el(doc, "summary", "", "Use Google Cloud? Pick your projects from a list"));
+      d.appendChild(el(doc, "p", "", "Sign in once on your Mac and two things get easier:"));
+      var ul = el(doc, "ul", "");
+      ul.appendChild(el(doc, "li", "", "This box lists every Google Cloud project you can open, so you pick instead of type."));
+      ul.appendChild(el(doc, "li", "", "Your brief gains Cloud spend: what BigQuery cost each day in each project, the month-end pace, and a warning when a day jumps."));
+      d.appendChild(ul);
+      var ol = el(doc, "ol", "");
+      if (state === "missing") {
+        var li = el(doc, "li", "", "Install the Google Cloud CLI: ");
+        var a = el(doc, "a", "", "Google’s install guide"); a.href = "https://cloud.google.com/sdk/docs/install";
+        a.target = "_blank"; a.rel = "noopener noreferrer"; li.appendChild(a);
+        ol.appendChild(li);
+      }
+      if (state === "missing" || state === "signed_out") {
+        var li2 = el(doc, "li", "", "In Terminal, run ");
+        li2.appendChild(el(doc, "code", "", "gcloud auth login"));
+        li2.appendChild(doc.createTextNode(" and choose your Google account in the browser window it opens. "));
+        li2.appendChild(copyButton("gcloud auth login"));
+        ol.appendChild(li2);
+      } else {
+        ol.appendChild(el(doc, "li", "", "Google Cloud didn’t answer when this page was built. It may just need a moment."));
+      }
+      var li3 = el(doc, "li", "", "Say ");
+      li3.appendChild(el(doc, "code", "", "recheck my setup"));
+      li3.appendChild(doc.createTextNode(" to Claude, and your projects appear here."));
+      ol.appendChild(li3);
+      d.appendChild(ol);
+      d.appendChild(el(doc, "p", "hint muted", "Only reads the list of project names; nothing in Google Cloud is changed."));
+      return d;
+    }
     function projectsForm(bubble, status, btns, face, cheer) {
       face("calm");
       var form = el(doc, "div", "proj");
       var rows = el(doc, "div", "proj");
-      var n = 0;
+      var n = 0, lastFolders = null;
+      var sug = data.suggest || {}, gcp = Array.isArray(sug.gcp) ? sug.gcp : [], folders = Array.isArray(sug.folders) ? sug.folders : [];
+      var listId = "gcp-list";
+      if (gcp.length && !doc.getElementById(listId)) {
+        var dl = el(doc, "datalist"); dl.id = listId;
+        gcp.forEach(function (g) { var o = el(doc, "option"); o.value = String(g.name || g.id); if (g.name !== g.id) o.label = String(g.id); dl.appendChild(o); });
+        doc.body.appendChild(dl);
+      }
       function addRow(p) {
         n++;
         var r = el(doc, "div", "prow");
         var name = el(doc, "input"); name.type = "text"; name.maxLength = 40; name.placeholder = "Project, e.g. Acme";
         name.setAttribute("aria-label", "Project name"); name.value = (p && p.name) || "";
+        if (gcp.length) name.setAttribute("list", listId);
         var fw = el(doc, "input", "fw"); fw.type = "text"; fw.placeholder = "Folder words, e.g. acme-api, acme-web";
         fw.setAttribute("aria-label", "Folder words for this project (optional)"); fw.value = p && p.folders ? p.folders.join(", ") : "";
+        fw.addEventListener("focus", function () { lastFolders = fw; });
+        lastFolders = fw;
         var x = button(doc, "✕", false, function () { r.remove(); if (!rows.children.length) addRow(null); });
         x.setAttribute("aria-label", "Remove this project");
         r.appendChild(name); r.appendChild(fw); r.appendChild(x);
@@ -394,10 +441,27 @@
         });
       }
       form.appendChild(el(doc, "p", "hint muted", "Folder words are bits of your project folders’ names, so I can tell which Claude work belongs where. Leave them blank if you’re not sure."));
+      if (gcp.length) form.appendChild(el(doc, "p", "hint", "Pick from your " + gcp.length + " Google Cloud projects, or type any name."));
       form.appendChild(rows);
       var more = button(doc, "+ Add another project", false, function () { addRow(null).focus(); });
       more.className = "link";
       form.appendChild(more);
+      if (folders.length) {
+        var fbox = el(doc, "div", "chips");
+        fbox.appendChild(el(doc, "p", "hint muted", "Folders you worked in lately. Tap one to add it to a project’s folder words:"));
+        folders.slice(0, 16).forEach(function (w) {
+          var c = button(doc, w, false, function () {
+            var target = lastFolders && lastFolders.isConnected ? lastFolders : rows.lastChild && rows.lastChild.getElementsByTagName("input")[1];
+            if (!target) return;
+            target.value = addFolderWord(target.value, w);
+            replay(c, "hop");
+          });
+          c.className = "chip";
+          fbox.appendChild(c);
+        });
+        form.appendChild(fbox);
+      }
+      if (sug.gcloud && sug.gcloud !== "ok" && sug.gcloud !== "unknown") form.appendChild(gcloudHelp(sug.gcloud));
       bubble.appendChild(form);
       var alt = el(doc, "p", "hint muted", "Rather talk it through? Say ");
       alt.appendChild(el(doc, "code", "", "set up my projects"));
@@ -594,7 +658,7 @@
 
   globalThis.MFWizard = { outcomeFor: outcomeFor, atlassianSites: atlassianSites, checkStep: checkStep,
                           nextIndex: nextIndex, loadState: loadState, saveState: saveState, KINDS: KINDS, start: start,
-                          cleanProjects: cleanProjects, splitFolders: splitFolders, loadProjects: loadProjects,
+                          cleanProjects: cleanProjects, splitFolders: splitFolders, addFolderWord: addFolderWord, loadProjects: loadProjects,
                           saveProjects: saveProjects, ground: ground, signX: signX, sunAt: sunAt, CLOUDS: CLOUDS };
   if (typeof document !== "undefined") start(document);
 })();
