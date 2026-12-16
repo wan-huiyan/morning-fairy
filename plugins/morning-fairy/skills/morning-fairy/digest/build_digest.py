@@ -1358,7 +1358,7 @@ def _day_spans(dd):
 
 
 # Slack, email and browser activity (measure_session_hours.py --activity): each block is an estimate of the time around
-# what you sent or the pages you had open, so like a quiet stretch it starts left out.
+# what you sent or the pages you had open; they start counted (browser visits are capped at 5 minutes) and you untick any that are wrong.
 ACTIVITY_KINDS = ("slack", "email", "gmail", "browser")
 ACTIVITY_WORDS = {"slack": ("Slack", "message", "you sent"), "email": ("Email", "email", "you sent"),
                   "gmail": ("Reading email", "email", "you opened"),
@@ -1432,7 +1432,7 @@ def _timeline(dd, slot):
             if row != i:
                 continue
             on_tip, off_tip = _span_tip(e, a, b, kind, sp)
-            on = kind in ("typed", "meeting")
+            on = kind in ("typed", "meeting") or (kind in ACTIVITY_KINDS and sp.get("counted") is True)  # Slack, email and browser start counted
             blocks.append(f'<button type="button" class="tblk {cls}{" tmeet" if kind == "meeting" else " tquiet" if kind == "quiet" or kind in ACTIVITY_KINDS else ""}" data-a="{a}" data-b="{b}"'
                           f'{" data-meet" if kind == "meeting" else ""} aria-pressed="{"true" if on else "false"}" '
                           f'style="left:{_tpos(a):.3f}%;width:{max(_tpos(b) - _tpos(a), .45):.3f}%" '
@@ -1453,7 +1453,7 @@ def _timeline(dd, slot):
              '<b data-t="non">0</b></div><div><small>Day total</small><b data-t="all">0</b></div></div>')
     keys = ('<p class="tkeys"><span><i class="tk hs1"></i>you typed</span><span><i class="tk hs1 tmeet"></i>calendar meeting</span>'
             '<span><i class="tk hs1 toffk"></i>agent alone, left out</span><span><i class="tk hs1 tquietk"></i>quiet before your reply, left out</span><span><i class="tk hs1 tquietk"></i>Slack, email or browser, '
-            'left out</span><span><i class="tk tovk"></i>overlap, counted in both</span></p>')
+            'counted unless you untick</span><span><i class="tk tovk"></i>overlap, counted in both</span></p>')
     return (f'{tiles}<div class="tgrid"><span></span><span class="taxis">{axis}</span><span></span></div>'
             f'<ul class="happ-rows tl-rows">{"".join(lanes)}</ul>{keys}')
 

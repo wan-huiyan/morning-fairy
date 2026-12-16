@@ -85,6 +85,15 @@ class Timeline(unittest.TestCase):
             {"row": 0, "start": "25:00", "end": "26:00"}, "junk"]
         return h
 
+    def test_slack_email_and_browser_blocks_start_counted_unless_the_measure_says_otherwise(self):
+        h = self.spans()
+        h["days"][0]["spans"] += [
+            {"row": 0, "kind": "slack", "start": "15:00", "end": "15:10", "title": "#team", "items": 2, "counted": True},
+            {"row": 0, "kind": "browser", "start": "16:00", "end": "16:05", "title": "example.com", "items": 1, "counted": False}]
+        html = bd.render_approve(bd._clean_hours(h), {"Acme": 2, "Admin": 3})
+        self.assertIn('tquiet" data-a="900" data-b="910" aria-pressed="true"', html)
+        self.assertIn('tquiet" data-a="960" data-b="965" aria-pressed="false"', html)
+
     def test_each_row_gets_a_lane_of_blocks_in_its_project_colour(self):
         h = bd._clean_hours(self.spans())
         html = bd.render_approve(h, {"Acme": 2, "Admin": 3})

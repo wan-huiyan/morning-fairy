@@ -336,7 +336,7 @@ class Activity(unittest.TestCase):
     def iso(self, h, mi=0, day=12):
         return dt.datetime(2026, 11, day, h, mi, tzinfo=TZ).isoformat()
 
-    def test_items_join_under_the_gap_and_start_left_out(self):
+    def test_items_join_under_the_gap_and_start_counted(self):
         with tempfile.TemporaryDirectory() as tmp:
             act = self.write(tmp, [
                 {"client": "acme", "kind": "slack", "at": self.iso(10, 0), "title": "#acme-data"},
@@ -347,9 +347,9 @@ class Activity(unittest.TestCase):
             rows = m.span_rows(os.path.join(tmp, "none"), [], 15, dt.date(2026, 11, 12), dt.date(2026, 11, 12),
                                activity_path=act)["2026-11-12"]
         got = [(r["client"], r["kind"], r["start"], r["end"], r["items"], r["counted"]) for r in rows]
-        self.assertEqual(got, [("acme", "slack", "09:55", "10:08", 2, False),
-                               ("zephyr", "browser", "10:59", "11:20", 1, False),
-                               ("acme", "slack", "13:55", "14:00", 1, False)])
+        self.assertEqual(got, [("acme", "slack", "09:55", "10:08", 2, True),
+                               ("zephyr", "browser", "10:59", "11:20", 1, True),
+                               ("acme", "slack", "13:55", "14:00", 1, True)])
 
 
 WORK_ITEMS = [

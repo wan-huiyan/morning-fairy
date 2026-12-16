@@ -1,5 +1,8 @@
 # Changelog
 
+- **1.33.0** (2026-12-15): Slack, sent email and browser blocks in the Hours timeline now start counted instead of left
+  out, and you untick any that are wrong. Browser and Gmail visits are capped at 5 minutes each (was 30 and 10), so
+  only plausible active time counts. Quiet stretches still start left out.
 - **1.32.0** (2026-12-04): Start in Claude, Fill Tempo and Approve and log open a new Code session in the Claude
   desktop app (`claude://code/new`) in the right folder, with the prompt typed in and waiting for Enter. Without the
   app, or with `"open_in": "terminal"` in `start.json`, they open Terminal as before. App sessions use the app's own
