@@ -348,7 +348,7 @@ def span_rows(projects_dir, clients, gap_minutes, lo, hi, meetings_path=None, in
                     row["items"], key = n
                     if key:
                         row["key"] = key  # the work item its subject or channel names (clients.json work_items)
-                    row["counted"] = False
+                    row["counted"] = True  # counted by default (browser visits are capped at 5 min each); untick on the page
                 out.setdefault(str(day), []).append(row)
             start = stop
     return out

@@ -51,8 +51,8 @@ def gmail_subject(title):
 CHROME = os.path.expanduser("~/Library/Application Support/Google/Chrome")
 DEFAULT_MAP = os.path.join(os.environ.get("MORNING_FAIRY_HOME") or os.path.expanduser("~/.morning-fairy"), "clients.json")
 EPOCH = dt.datetime(1601, 1, 1, tzinfo=dt.timezone.utc)  # Chrome counts microseconds from here
-MAX_VISIT = 30  # minutes: a tab left open all afternoon is not half a day's work
-MAX_GMAIL = 10  # minutes: Chrome times a visit until the tab moves on, so an email left open would read as an hour
+MAX_VISIT = 5  # minutes: count a page only while you are plausibly active; a tab left open is not work
+MAX_GMAIL = 5  # minutes: Chrome times a visit until the tab moves on, so an email left open would read as an hour
 
 
 def load_sites(path):
