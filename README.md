@@ -70,6 +70,7 @@ it can see.
 | ⏱ **Tempo** (the timesheet app inside Jira) | What you have already logged, and, after you approve the hours on the page, logging them | Claude in Chrome, signed in to Tempo ([why the browser](#-timesheet-hours-optional-off-by-default)); an Atlassian connector that reaches your Tempo site writes the worklogs. Or, opt-in since 1.29.0, Tempo's own API with a Tempo and a Jira token: Approve and log then needs no browser | Timesheet hours (optional) |
 | 🔭 **The web** | GitHub trending and new skill repos, release notes, AI engineering blogs, Hacker News and Reddit, for ideas that could help your projects | `gh`, web search | Scout (optional) |
 | ✅ **Your Done taps** | What you finished on earlier briefs, so it does not come back as a to-do | `~/.morning-fairy/runs/done.jsonl`, written by the local helper | Automatic |
+| 📝 **Your notes for Claude** | Why a to-do is not needed, or how to resolve it, typed into the box beside Done; the next run closes or follows it | `~/.morning-fairy/runs/notes.jsonl`, written by the local helper | Automatic |
 
 **How to connect them.** Gmail, Google Calendar, Google Drive, Slack and Atlassian (Jira) are connectors you
 switch on once in Claude ([claude.ai](https://claude.ai) → Settings → Connectors); Claude Code sessions signed in to
@@ -100,6 +101,7 @@ read the day and check the result. What the morning run finds goes into that mor
 | 🧚 | **Four mascots** | Tap a picture at the top of Look to switch the mascot: the ticket, Nib (a wax crayon drawn in crayon, its lines wobbling like hand-drawn animation), Pip (a little laptop whose face glows on its screen), or Clawd. A little dog draws every tab and icon on the page, with 5 small moves. |
 | 🔌 | **What your fairy reads** | Look lists the sources this morning's brief read and the ones it did not, with one button that copies a prompt asking Claude to help set up the rest. |
 | ✅ | **The Done flight** | A world-themed burst, a pen stroke across the card, then the card flies into Resolved. Undo flies it back to its place. |
+| 📝 | **Notes for Claude** | A "Note for Claude" box beside Done on each to-do: say why it is not needed, or how to resolve it. Tomorrow's run reads it: a not-needed to-do goes to Resolved as "You said: ...", a how-to note shapes Claude's ask and shows on the card. Needs the local helper. |
 | 🧚 | **Quests for Claude** | Tasks Claude can pick up, grouped by project, each with a size ("about 20 min") and a "Copy for &lt;project&gt;" prompt that names the folder to open. Optionally, a **Start in Claude** button opens the session for you. |
 | 🔭 | **Scout: worth a look** | Optional. A chapter of web finds (trending repos, release notes, credible blogs and discussion, one wildcard) that could improve your work, each saying which of your projects it helps and why. They are offers, not to-dos: nothing waits on you, no Done pill, and each ask is read-and-assess only. |
 | 💸 | **Cloud spend** | Optional. What BigQuery queries have cost this month in each Google Cloud project you work in: a little bar per day, the month-end pace, the account that spent most, and a sweating mascot when a day jumps. |
