@@ -1,5 +1,9 @@
 # Changelog
 
+- **1.32.1** (2026-12-21): behind a company proxy that inspects HTTPS (Netskope, Zscaler), `tempo_day.py` uses
+  `truststore` when it is installed, so it trusts the system's certificates with checks still on. SKILL.md and the
+  README say why Kai's Jira connector can fail some mornings with "self-signed certificate in certificate chain",
+  and point to its fix.
 - **1.32.0** (2026-12-04): Start in Claude, Fill Tempo and Approve and log open a new Code session in the Claude
   desktop app (`claude://code/new`) in the right folder, with the prompt typed in and waiting for Enter. Without the
   app, or with `"open_in": "terminal"` in `start.json`, they open Terminal as before. App sessions use the app's own

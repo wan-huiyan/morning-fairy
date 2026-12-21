@@ -1,6 +1,6 @@
 ---
 name: morning-fairy
-version: 1.32.0
+version: 1.32.1
 description: |
   Build a cute one-screen morning brief: the shape of today drawn as a little world (a draggable sun,
   hills that rise at each meeting, a ticket mascot at "now"), what needs you from email, chat,
@@ -458,7 +458,11 @@ the picker, the wrong week).
 **Jira on several sites.** One Atlassian connector reaches one Atlassian account. If your tickets sit on several
 sites, Kai Ruether's "Jira (all my sites)" connector (from his daily-brief plugin, Monks Data & Analytics) runs on your
 Mac with your own read-only tokens and lists your open tickets across all of them (`my_open_tickets`). The run can
-add its overdue tickets to Needs attention; name it in the routine prompt's Sources line if you have it.
+add its overdue tickets to Needs attention; name it in the routine prompt's Sources line if you have it. Behind a company proxy that
+inspects HTTPS (Netskope, Zscaler) it can fail on every site, some mornings only, with "self-signed certificate in
+certificate chain": the proxy's root is in the Mac keychain but not in the bundle httpx checks. The fix, with checks
+still on, is its `truststore` change (claude-daily-brief issue #4); until a copy has it, the brief says the list could
+not be read and never reads the failure as "no tickets".
 
 **How the sessions write (1.24.0).** When an Atlassian connector in the session reaches the Tempo site, both hours
 sessions write each worklog with its `addOrEditJiraIssueWorklog` operation instead of typing into Tempo's Log Time
