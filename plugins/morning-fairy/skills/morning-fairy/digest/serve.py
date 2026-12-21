@@ -35,6 +35,7 @@ PATTERN = "* Morning brief and Jira digest.html"
 ORIGINS = {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 MAX_BODY = 4096
+NOTE_MAX = 1000  # characters in one note for Claude (POST /note)
 START_MAX_BODY = 65536  # /start-quests: up to 20 quest ids with their wording (and notes, up to 2000 characters each)
 CODE = Path(__file__).resolve().parent  # the builder and the bundled fanfan icons always come from beside this file
 # Your own settings (clients.json, start.json) live in the data folder, so a plugin update, which installs a new versioned
@@ -483,7 +484,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self.close_connection = True  # a refused body is never read, so the connection is not reused
         route = urlsplit(self.path).path
-        if route not in ("/done", "/look", "/fill-hours", "/start-quests", "/log-hours"):
+        if route not in ("/done", "/note", "/look", "/fill-hours", "/start-quests", "/log-hours"):
             return self._send(404, "not found")
         if self.headers.get("Origin", "") not in ORIGINS or not self._host_ok():
             return self._send(403, "forbidden")
@@ -597,6 +598,21 @@ class Handler(BaseHTTPRequestHandler):
                 except (OSError, RuntimeError, subprocess.SubprocessError):
                     return self._send(500, '{"ok":false,"saved":true,"rebuilt":false}', "application/json")
             return self._send(200, json.dumps({"ok": True, "saved": True, "rebuilt": rebuilt}), "application/json")
+        if route == "/note":
+            # A note for tomorrow's run about one to-do (why it is not needed, how to resolve it). "" clears it.
+            ok = (isinstance(r, dict) and all(k in r for k in ("date", "id", "title", "project", "note"))
+                  and isinstance(r["date"], str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["date"])
+                  and _text(r["id"], 200) and r["id"] and _text(r["title"], 500) and _text(r["project"], 200)
+                  and _text(r["note"], NOTE_MAX))
+            if not ok:
+                return self._send(400, "bad fields")
+            rec = {"at": datetime.now().astimezone().isoformat(timespec="seconds"), "date": r["date"], "id": r["id"],
+                   "title": r["title"], "project": r["project"], "note": " ".join(r["note"].split())}
+            runs = DIGEST / "runs"
+            runs.mkdir(parents=True, exist_ok=True)
+            with open(runs / "notes.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            return self._send(200, '{"ok":true}', "application/json")
         ok = (isinstance(r, dict) and all(k in r for k in ("date", "id", "title", "project", "done"))
               and isinstance(r["date"], str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", r["date"])
               and _text(r["id"], 200) and r["id"] and _text(r["title"], 500) and _text(r["project"], 200)

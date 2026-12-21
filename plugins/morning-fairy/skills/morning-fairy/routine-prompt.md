@@ -22,6 +22,8 @@ to act on.
 4. Before writing Needs attention, read what was marked Done on earlier briefs: run the skill's `read_done` on
    `~/.morning-fairy/runs/done.jsonl` for today. Anything marked done goes to Resolved as "You marked this
    done", unless today's evidence shows it reopened.
+   Then read my notes for Claude: run the skill's `read_notes` on `~/.morning-fairy/runs/notes.jsonl` for today and
+   follow the skill's section 3, "Notes for Claude".
 5. Save the content as `~/.morning-fairy/runs/content-<YYYY-MM-DD>.json`, then build it with the skill's
    builder into `~/Desktop/<YYYY-MM-DD> Morning brief and Jira digest.html` (keep that exact name: the time
    machine finds earlier mornings by it), with `--log ~/.morning-fairy/runs/streak.jsonl` and

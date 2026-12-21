@@ -805,6 +805,58 @@ def read_done(path, date):
     return out
 
 
+NOTE_DAYS = 30  # a note for Claude counts for this many days after it was written
+
+
+def read_notes(path, date, days=NOTE_DAYS):
+    """Notes for Claude typed on earlier briefs (runs/notes.jsonl, written by serve.py's /note): the last write per to-do id,
+    dated on or before `date` and at most `days` days before it, cleared ones ("") left out. Read only. Returns a list of
+    {"id", "date", "title", "project", "note"}, oldest first. Ids carry the brief's date, so tomorrow's copy of the same
+    to-do has a new id: the morning run matches a note to today's to-do by its title, or by meaning."""
+    import datetime as dt
+    try:
+        end = dt.date.fromisoformat(str(date))
+    except ValueError:
+        return []
+    start = (end - dt.timedelta(days=days)).isoformat()
+    out = []
+    for i, r in _done_last(path, date).items():
+        note = r.get("note")
+        if isinstance(note, str) and note.strip() and str(r.get("date") or "") >= start:
+            out.append({"id": i, "date": r.get("date"), "title": r.get("title") or "", "project": r.get("project") or "",
+                        "note": note.strip()})
+    return sorted(out, key=lambda r: (r["date"], r["id"]))
+
+
+def _notes_today(path, date):
+    """{to-do id: note} saved for this brief's own date, so a rebuilt page shows what was typed into its boxes."""
+    return {i: r["note"] for i, r in _done_last(path, date).items()
+            if r.get("date") == date and isinstance(r.get("note"), str) and r["note"].strip()}
+
+
+def claude_note_box(did, title, project, saved=""):
+    """A small "Note for Claude" box beside the Done pill: why the to-do is not needed, or how to resolve it. The page
+    sends it to the local helper, which keeps it in runs/notes.jsonl for tomorrow's run."""
+    t = esc(_one_line(title))
+    return (f'<details class="nt" data-did="{esc(did)}" data-title="{t}" data-project="{esc(project or "")}"{" data-saved" if saved else ""}>'
+            f'<summary class="nt-pill">{"Your note" if saved else "Note for Claude"}</summary>'
+            f'<div class="nt-box"><textarea maxlength="1000" rows="3" aria-label="Note for Claude about: {t}" '
+            f'placeholder="Why it is not needed, or how to resolve it. Tomorrow&#39;s brief reads it.">{esc(saved)}</textarea>'
+            f'<div class="nt-row"><button type="button" class="nt-save">Save note</button><span class="nt-msg" role="status"></span></div></div></details>')
+
+
+def _your_note(it):
+    """The note the morning run matched to this to-do (content field "your_note": {"date", "text"} or a string)."""
+    v = it.get("your_note")
+    if isinstance(v, dict):
+        text, when = _one_line(v.get("text")), _one_line(v.get("date"))
+    else:
+        text, when = _one_line(v), ""
+    if not text:
+        return ""
+    return f'<p class="nt-used"><b>Your note{", " + esc(when) if when else ""}:</b> {esc(text)}</p>'
+
+
 def read_scouted(folder, today, days=14):
     """Links the Scout already showed in the last `days` mornings before `today`, read from runs/content-<date>.json, so a
     find is not shown twice. Read only. Returns a set of URLs (an item's url and its links)."""
@@ -1144,10 +1196,11 @@ def render_item(it, n, chips=False, lid="", admin=False, cards=None):
         rec = done_pill(did, it["title"], it.get("project"))
     rel = (_quest_row(it, a.get("id") or f"ask-{base}", a, ask_text) if ask_text else "") + \
         ('<div class="todo-jira">' + "".join(_jira_chip(c) for c in cards) + "</div>" if cards else "")
-    foot = f'<div class="todo-foot">{rec}</div>' if rec else ""
+    nbox = claude_note_box(did, it["title"], it.get("project"), it.get("_note") or "") if rec else ""
+    foot = f'<div class="todo-foot">{rec}{nbox}</div>' if rec else ""
     dattr = f' data-did="{esc(did)}"' if rec else ""
     return (f'<li class="item" id="item-{esc(base)}"{dattr}><span class="num" aria-hidden="true">{n}</span><div><h4>{title_html}</h4>'
-            f'<p>{text}</p>{rel}{more}{foot}</div></li>')
+            f'<p>{text}</p>{_your_note(it)}{rel}{more}{foot}</div></li>')
 
 
 def list_id(lst):
@@ -4332,6 +4385,26 @@ JS = r"""
   // Done: the boxes are not .tick inputs, so the ring and the all-done check never count them; state shares the per-date object
   var dones = qa('label.dn > input');
   var SAVED_NOTE = 'Saved in this browser only';
+  // Note for Claude: sent to the local helper (runs/notes.jsonl), which tomorrow's run reads. Without the helper it cannot
+  // reach the run, so the box says so rather than pretending to save.
+  qa('details.nt').forEach(function(n){
+    var ta = n.querySelector('textarea'), btn = n.querySelector('.nt-save'), msg = n.querySelector('.nt-msg'), sum = n.querySelector('summary');
+    if (!SERVED) { btn.disabled = true; msg.textContent = 'Open the brief from the Dock app to send notes'; return; }
+    btn.addEventListener('click', function(){
+      var note = ta.value.replace(/\s+/g, ' ').trim().slice(0, 1000);
+      btn.disabled = true; msg.textContent = 'Saving…';
+      var done = function(ok){
+        btn.disabled = false;
+        msg.textContent = ok ? (note ? 'Saved. Tomorrow\u2019s brief will read it' : 'Note cleared') : 'Could not save: is the helper running?';
+        if (ok) { n.toggleAttribute('data-saved', !!note); sum.textContent = note ? 'Your note' : 'Note for Claude'; }
+      };
+      try {
+        fetch('/note', {method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({date: BRIEF_DATE, id: n.getAttribute('data-did'), title: flat(n.getAttribute('data-title')).slice(0, 400), project: n.getAttribute('data-project') || '', note: note})})
+          .then(function(r){ done(r.ok); }, function(){ done(false); });
+      } catch (e) { done(false); }
+    });
+  });
   // A Done card is crossed off with a pen stroke, then travels down into the Resolved list (or to the end of its own list
   // when its section has none), so you can watch where it went; undoing sends it back to its place. On load, and with
   // reduced motion, it is simply placed there.
@@ -5198,6 +5271,22 @@ JS = r"""
 
 CSS_TODO = r"""
 /* ===== one card per to-do: Done pill, its quest and its Jira chips on the card; project groups on the Quests board ===== */
+.nt{display:inline-block;vertical-align:top;margin-left:8px}
+.todo-foot:has(.nt){flex-wrap:wrap}
+.nt[open]{display:block;flex:1 1 100%;margin:2px 0 0}
+.nt-pill{display:inline-grid;place-items:center;min-height:32px;padding:0 13px;border-radius:999px;border:1.5px dashed var(--line-strong);color:var(--muted);
+  font:600 13px/1 "Geist",system-ui,sans-serif;cursor:pointer;list-style:none}
+.nt-pill::-webkit-details-marker{display:none}
+.nt[data-saved] .nt-pill{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.nt-pill:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.nt-box{margin-top:8px}
+.nt-box textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:68px;padding:9px 11px;border-radius:12px;border:1.5px solid var(--line-strong);
+  background:var(--card-solid);color:var(--ink);font:400 14px/1.4 "Geist",system-ui,sans-serif;resize:vertical}
+.nt-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:6px}
+.nt-save{min-height:32px;padding:0 14px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font:650 13px/1 "Geist",system-ui,sans-serif;cursor:pointer}
+.nt-save:disabled{opacity:.55;cursor:default}
+.nt-msg{font-size:12.5px;color:var(--muted)}
+.nt-used{margin:6px 0 0;padding:7px 10px;border-radius:10px;background:var(--card-solid);border-left:3px solid var(--accent);font-size:13.5px}
 .dn{position:relative;display:inline-block;cursor:pointer}
 .dn input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;z-index:1}
 .dn-pill{display:inline-grid;place-items:center;min-height:32px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line-strong);background:var(--card-solid);color:var(--muted);
@@ -7436,6 +7525,13 @@ def _build(content, log, admin_log, briefs, look):
     if admin_log:
         # after the to-do ids: a to-do ticked Done in the brief (runs/done.jsonl, beside the admin log) closes its deadline
         taps = _done_last(Path(admin_log).expanduser().parent / "done.jsonl", d["date"])
+        # notes typed into this day's boxes come back pre-filled when the page is rebuilt (runs/notes.jsonl, same folder)
+        saved = _notes_today(Path(admin_log).expanduser().parent / "notes.jsonl", d["date"])
+        for ch in d["chapters"]:
+            for lst in ch.get("lists", []):
+                for it in lst.get("items", []):
+                    if it.get("_did") in saved:
+                        it["_note"] = saved[it["_did"]]
         admin = update_admin_log(admin_log, d, day_todos, taps)
     by_item, by_card = match_cards(todo, d["chapters"])
     rel = {"by_item": by_item, "by_card": by_card}

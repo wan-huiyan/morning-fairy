@@ -1,5 +1,9 @@
 # Changelog
 
+- **1.33.0** (2026-12-21): notes for Claude. Each to-do card has a "Note for Claude" box beside Done, for
+  why it is not needed or how to resolve it. The local helper saves it (`POST /note`, `runs/notes.jsonl`) and the next
+  morning run reads it with `read_notes`: a "not needed" note moves the to-do to Resolved as "You said: ...", a "how to"
+  note shapes its Claude ask and shows on the card. Notes last 30 days and are guidance, never permission to send.
 - **1.32.1** (2026-12-21): behind a company proxy that inspects HTTPS (Netskope, Zscaler), `tempo_day.py` uses
   `truststore` when it is installed, so it trusts the system's certificates with checks still on. SKILL.md and the
   README say why Kai's Jira connector can fail some mornings with "self-signed certificate in certificate chain",
