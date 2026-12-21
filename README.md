@@ -78,6 +78,8 @@ say) should work too, but only the ones named here have been used. The command-l
 `gh auth login`, and for spend `gcloud auth login` (which also signs in `bq`). Then list what you have in step 3 of the [routine prompt](plugins/morning-fairy/skills/morning-fairy/routine-prompt.md).
 If your Jira tickets sit on several Atlassian sites, Kai Ruether's "Jira (all my sites)" connector (from his daily-brief
 plugin) lists your open tickets across all of them; the run can read it too (SKILL.md, "Jira on several sites").
+Behind a company proxy such as Netskope it can fail with "self-signed certificate in certificate chain"; SKILL.md
+says why and what fixes it.
 A source that cannot be reached one morning does not stop the run: the page is built anyway and says at the top
 which source was missing.
 

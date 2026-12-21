@@ -22,6 +22,8 @@ Needs three secrets, read from the environment or, when missing there, from an `
                    and says who you are.
 Behind a company proxy that re-signs HTTPS, some Pythons fail with CERTIFICATE_VERIFY_FAILED: run it with a Python that
 trusts the system certificates (on a Mac, /usr/bin/python3) and set "python" in clients.json fill_tempo.tempo_api.
+If the `truststore` package is installed for the Python that runs this, it is used, so any Python trusts what the
+system trusts (certificate checks stay on).
 """
 import argparse
 import base64
@@ -34,6 +36,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+try:  # trust the system's certificates when truststore is there (a proxy's root sits in the Mac keychain)
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
 
 ZSHRC = Path.home() / ".zshrc"
 SITE_RE = re.compile(r"[a-z0-9][a-z0-9.-]*\.[a-z]{2,}")
