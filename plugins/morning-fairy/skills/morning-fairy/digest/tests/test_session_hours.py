@@ -394,7 +394,7 @@ class WorkItemMatch(unittest.TestCase):
 
 CONV_ITEMS = [
     {"key": "A-10", "client": "acme", "default": True, "subjects": ["acme"], "channels": ["dm: Alex E, Sam E"]},
-    {"key": "Z-5", "client": "zephyr", "channels": ["dm: Alex E, Sam E, Omar E"]},
+    {"key": "Z-5", "client": "zephyr", "channels": ["dm: Alex E, Sam E, Robin E"]},
     {"key": "INT-8", "client": "internal", "subjects": ["sam"], "channels": ["dm: Sam E", "#team-data"]},
 ]
 
@@ -403,7 +403,7 @@ class Conversations(unittest.TestCase):
     def test_conversations_match_exactly_by_people_and_channel_name(self):
         f = lambda t: m.match_work_item(t, None, CONV_ITEMS)
         self.assertEqual(f("Group DM with You Me, Alex E, Sam E"), ("acme", "A-10"))
-        self.assertEqual(f("Group DM with You Me, Alex E, Sam E, Omar E"), ("zephyr", "Z-5"))
+        self.assertEqual(f("Group DM with You Me, Alex E, Sam E, Robin E"), ("zephyr", "Z-5"))
         self.assertEqual(f("DM with You Me, Sam E"), ("internal", "INT-8"))
         self.assertEqual(f("#team-data"), ("internal", "INT-8"))
         self.assertEqual(f("Group DM with You Me, Sam E, Someone Else"), (None, None))
