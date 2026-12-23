@@ -114,3 +114,18 @@ describe("README", () => {
     );
   });
 });
+
+describe("SKILL.md reference files", () => {
+  const md = readFileSync(skillMdPath, "utf-8");
+  const refs = [...md.matchAll(/<skill>\/(references\/[\w.-]+\.md)/g)].map((m) => m[1]);
+  it("Scout and Cloud spend live in files read only when switched on", () => {
+    assert.deepEqual([...new Set(refs)].sort(), ["references/cloud-spend.md", "references/scout.md"]);
+  });
+  it("every reference file the skill names exists and has text", () => {
+    for (const ref of refs) {
+      const path = resolve(dirname(skillMdPath), ref);
+      assert.ok(existsSync(path), `SKILL.md names a file that does not exist: ${ref}`);
+      assert.ok(readFileSync(path, "utf-8").length > 500, `${ref} is nearly empty`);
+    }
+  });
+});

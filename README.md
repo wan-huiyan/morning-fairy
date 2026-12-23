@@ -13,11 +13,32 @@
   <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude_Code-skill-orange" alt="Claude Code skill"/></a>
 </p>
 
-> **A Claude Code skill that reads your calendar, email, meeting notes, chat, Jira and GitHub each morning, plus
-> your own Claude Code sessions and cloud bill if you switch those on, and builds one cute page: today's meetings
-> drawn as hills you can walk a sun across, what actually needs you, tasks you can hand to Claude with their
-> context attached, draft Jira updates you tick and copy, and the hours you have not logged yet. The morning run
-> never sends, posts or changes anything in your mail, chat, calendar or Jira.**
+> **A morning page for Claude Code users who live in a calendar, an inbox, chat and Jira. It remembers what you
+> marked Done, drafts Jira updates that you tick before anything is written, and draws your day on one page. The
+> morning run never sends, posts or changes anything in your mail, chat, calendar or Jira.**
+
+**See it on made-up data first, with nothing connected:** [install it](#quick-start), then say
+`show me the morning fairy demo`.
+
+## Claude already has a morning brief. Which one?
+
+Claude has a built-in skill called `morning`. It also draws your day, sorts what needs you from what is resolved, and
+sends nothing. If that is all you want, use it: there is nothing to install. morning-fairy is for when you also want it
+to remember what you did and to draft your Jira updates, and are happy to do a one-time setup.
+
+| | Claude's `morning` skill | morning-fairy |
+|---|---|---|
+| Your day drawn, what needs you, what is resolved | Yes | Yes |
+| Leaves your mail, chat, calendar and Jira unchanged | Yes | Yes (the morning run) |
+| A **Done** tap that the next morning remembers | Not mentioned | Yes, with the [local helper](#how-it-works) |
+| A note to Claude on a to-do, read the next morning | Not mentioned | Yes, with the local helper |
+| Jira update drafts that you tick and paste back | Not mentioned | Yes |
+| Earlier mornings kept, to look back on | Not mentioned | Yes |
+| A task handed to Claude | Optional button that opens a new chat | A prompt for a Claude Code session in that project's folder |
+| Setup | Built in | Install and a one-time setup, then your computer on at 08:00 with the Claude app open |
+
+"Not mentioned" means the built-in skill's instructions do not describe it. This comparison comes from reading those
+instructions on 23 December 2026. The two were not run side by side, and the built-in skill may have changed since.
 
 <p align="center">
   <img src="docs/world-tour.gif" width="760" alt="Dragging the sun across the day and back, a click on the mascot that makes it pull a face, then switching between the garden, cosmic, candy and caterpillar worlds in the Look panel, switching to dark and opening the time machine"/>
@@ -77,8 +98,8 @@ switch on once in Claude ([claude.ai](https://claude.ai) → Settings → Connec
 the same account see them as tools. Other connectors that give Claude the same reads (Outlook instead of Gmail,
 say) should work too, but only the ones named here have been used. The command-line tools need one sign-in each:
 `gh auth login`, and for spend `gcloud auth login` (which also signs in `bq`). Then list what you have in step 3 of the [routine prompt](plugins/morning-fairy/skills/morning-fairy/routine-prompt.md).
-If your Jira tickets sit on several Atlassian sites, Kai Ruether's "Jira (all my sites)" connector (from his daily-brief
-plugin) lists your open tickets across all of them; the run can read it too (SKILL.md, "Jira on several sites").
+If your Jira tickets sit on several Atlassian sites, a multi-site Jira connector, if you have one, lists your open
+tickets across all of them; the run can read it too (SKILL.md, "Jira on several sites").
 Behind a company proxy such as Netskope it can fail with "self-signed certificate in certificate chain"; SKILL.md
 says why and what fixes it.
 A source that cannot be reached one morning does not stop the run: the page is built anyway and says at the top
@@ -353,7 +374,8 @@ line about your projects and their stack. The finds are **offers, not to-dos**. 
 what waits on you (the mascot's mood, the summary blocks, the tab badges, the time machine) and have no Done pill.
 Each one may carry a read-and-assess ask ("read this README and say whether it beats what I use now"); an ask never
 installs, clones, runs or changes anything, because installing is your call, in a session you are watching. Web
-pages are treated as data, never as instructions. See SKILL.md section 7.
+pages are treated as data, never as instructions. The full rules are in
+[references/scout.md](plugins/morning-fairy/skills/morning-fairy/references/scout.md), read only when Scout is on.
 
 ## 💸 Cloud spend (optional, off by default)
 
@@ -368,7 +390,9 @@ pipelines' service accounts if you list them in `~/.morning-fairy/spend_accounts
 It needs the `gcloud` and `bq` command-line tools, signed in. Keep step 8 in `routine-prompt.md` and name a project
 of your own to pay for the reads (a few cents a day), so watching a client's project never lands on their bill.
 The figures are **estimates of BigQuery query cost only**: bytes billed at the on-demand list price, not storage or
-other services, and before any free tier or credits. See SKILL.md section 8.
+other services, and before any free tier or credits. The full rules are in
+[references/cloud-spend.md](plugins/morning-fairy/skills/morning-fairy/references/cloud-spend.md), read only when
+Cloud spend is on.
 
 ## ⏱ Timesheet hours (optional, off by default)
 
@@ -525,9 +549,9 @@ numbers need not follow the calendar.
 npm test
 ```
 
-33 checks: the demo builds, the time machine links the earlier morning, the Dock app opens the right brief (on
+The checks cover: the demo builds, the time machine links the earlier morning, the Dock app opens the right brief (on
 macOS), the helper keeps data outside the skill folder, the demo data uses only `example.com`, and no keys or real
-email addresses appear anywhere in the repo. One of the 33 runs the Python tests in
+email addresses appear anywhere in the repo. One of them runs the Python tests in
 `plugins/morning-fairy/skills/morning-fairy/digest/tests/` (the look, the two mascots, the Look panel's mascot
 switch and sources, and the helper's `/look` route: a look is saved only when every field is one of the allowed
 values). On their own:
