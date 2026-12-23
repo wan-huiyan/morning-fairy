@@ -1,5 +1,8 @@
 # Changelog
 
+- **1.33.1** (2026-12-23): the Scout and Cloud spend instructions moved out of SKILL.md into `references/`, read only
+  when you switch those parts on. The words are unchanged. The README now compares morning-fairy with Claude's own
+  `morning` skill.
 - **1.33.0** (2026-12-21): notes for Claude. Each to-do card has a "Note for Claude" box beside Done, for
   why it is not needed or how to resolve it. The local helper saves it (`POST /note`, `runs/notes.jsonl`) and the next
   morning run reads it with `read_notes`: a "not needed" note moves the to-do to Resolved as "You said: ...", a "how to"
@@ -71,8 +74,8 @@
   left out, like quiet stretches, so a guess never becomes a figure on its own. And each row can be moved to another
   work item with a dropdown, listed in clients.json `work_items`; the page sends only the key, and the project and
   billable flag come from your list.
-- **1.24.1** (2026-11-26): credits Kai Ruether's "Jira (all my sites)" connector for tickets on several Atlassian
-  sites, which the run can read alongside the Atlassian connector. Corrects 1.24.0's note on worklog times: Tempo
+- **1.24.1** (2026-11-26): the run can read a multi-site Jira connector, for tickets on several Atlassian
+  sites, alongside the Atlassian connector. Corrects 1.24.0's note on worklog times: Tempo
   draws a worklog in the time zone of your Jira profile.
 - **1.24.0** (2026-11-26): hours go into Tempo through the Atlassian connector. When an Atlassian connector in the
   session reaches your Tempo site, Approve and log and Fill Tempo write each worklog with its worklog operation instead of
