@@ -1,5 +1,7 @@
 # Changelog
 
+- **1.33.3** (2026-12-24): the README and the helper's own description now list every file the helper writes and every session it can open. No
+  change in what it does.
 - **1.33.2** (2026-12-24): the timesheet hours instructions moved out of SKILL.md into `references/hours.md`, read only
   when hours are on (`clients.json` exists) or you ask about them; a run with hours on reads it before any source. The words are unchanged. "Jira on several sites"
   stays in SKILL.md, since it applies with hours off. The Fill Tempo and Approve and log prompts name the new file.

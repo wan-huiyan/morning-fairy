@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """A tiny local helper for the morning brief: serves the newest brief from the Desktop and saves Done taps to
-~/.morning-fairy/runs/done.jsonl (MORNING_FAIRY_HOME overrides the folder).
+~/.morning-fairy/runs/done.jsonl and notes to runs/notes.jsonl (MORNING_FAIRY_HOME overrides the folder).
 
 127.0.0.1 only, port 8765. POST /fill-hours {"date"} opens an attended Claude Code session (macOS: the desktop app, else Terminal) that fills
 that day's Tempo hours (POST /log-hours logs the rows approved on the Hours tab, checked against that day's saved brief, the same way): the prompt is fill_hours_prompt.txt beside this file, filled from the "fill_tempo" block of
 clients.json in ~/.morning-fairy (no block, no route); the page only sends a date. POST /start-quests {"date", "ids"}
 opens one such session per project for the quests picked on the Quests board, rebuilt from that day's saved brief;
-it needs start.json in ~/.morning-fairy. Sessions start in your own default permission mode. Writes that done.jsonl, and look.json
+it needs start.json in ~/.morning-fairy. Sessions start in your own default permission mode. Writes those two files, and look.json
 in the same folder (beside runs/) when the brief saves a new look, after which it rebuilds today's brief with the
 builder beside this file. Python standard library only.
 Start it with: python3 -I serve.py   (the launcher script does this when it is not already running)
