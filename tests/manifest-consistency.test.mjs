@@ -121,6 +121,11 @@ describe("SKILL.md reference files", () => {
   it("Hours, Scout and Cloud spend live in files read only when switched on", () => {
     assert.deepEqual([...new Set(refs)].sort(), ["references/cloud-spend.md", "references/hours.md", "references/scout.md"]);
   });
+  it("a run with hours on reads references/hours.md before it reads any source", () => {
+    const run = md.slice(md.indexOf("\n## 1. The run"), md.indexOf("\n## 2. Build the page"));
+    const read = run.indexOf("<skill>/references/hours.md");
+    assert.ok(read > 0 && read < run.indexOf("\n1. **Calendar:**"), "section 1 must name hours.md before its step 1");
+  });
   it("section 6 is a pointer, and the hours rules are in references/hours.md", () => {
     const section = md.slice(md.indexOf("\n## 6. Timesheet hours"), md.indexOf("\n## 7. Scout"));
     assert.ok(section.length > 100 && section.length < 900, `section 6 is ${section.length} characters`);

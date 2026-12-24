@@ -135,6 +135,9 @@ and open the path it prints: two made-up mornings, 11 and 12 March 2026.
 Window: since the previous run (Friday 08:00 on a Monday). Read each source once and use what you read
 for both halves of the page.
 
+If `<home>/clients.json` exists, read `<skill>/references/hours.md` now, before reading any source: it has a step for
+the start of the run and adds to what you gather.
+
 1. **Calendar:** one fetch, today 00:00 to tomorrow 24:00 in the owner's time zone. Draw only today's
    real meetings: skip out-of-office, focus and all-day blocks, drop declined ones. A meeting the owner
    has not answered is `"optional": true` (drawn flat, no weight). Per event: `start`/`end` (`HH:MM`),
@@ -380,8 +383,8 @@ Section 0 does all of this with the owner, step by step. By hand:
 
 The hours each project got over the last seven days, with Fill Tempo and Approve and log. **Off unless
 `<home>/clients.json` exists**, so every run checks for that file. Only when it exists, or the owner asks about hours
-or wants to turn them on, read `<skill>/references/hours.md` and follow all of it. When hours are off, do not read
-that file.
+or wants to turn them on, read `<skill>/references/hours.md` and follow all of it; in a run, before reading any
+source. When hours are off, do not read that file.
 
 ## 7. Scout (optional)
 
