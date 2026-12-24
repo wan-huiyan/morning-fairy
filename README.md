@@ -15,7 +15,8 @@
 
 > **A morning page for Claude Code users who live in a calendar, an inbox, chat and Jira. It remembers what you
 > marked Done, drafts Jira updates that you tick before anything is written, and draws your day on one page. The
-> morning run never sends, posts or changes anything in your mail, chat, calendar or Jira.**
+> morning run is told never to send, post or change anything in your mail, chat, calendar or Jira. That is an
+> instruction to Claude, not a permission lock.**
 
 **See it on made-up data first, with nothing connected:** [install it](#quick-start), then say
 `show me the morning fairy demo`.
@@ -208,7 +209,7 @@ Then start a new Claude Code session so it sees the skill.
 set up morning fairy
 ```
 
-Claude walks you through it, about ten minutes, once:
+Claude walks you through it once. Allow about ten minutes (an estimate):
 
 1. **Checks your computer** with `doctor.py`: Python, the folders the brief writes to, `gh` and `gcloud` and
    whether they are signed in, and your optional settings. Each problem comes with a one-line fix; "off" only
@@ -251,7 +252,7 @@ The demo pages go to a new temporary folder.
 
 ## 🌅 Set up your daily brief by hand
 
-"Set up morning fairy" does all of this with you. To do it yourself: four steps, about ten minutes, once.
+"Set up morning fairy" does all of this with you. To do it yourself: four steps, once.
 
 **1. Put the mascot on your Dock (macOS).**
 
@@ -297,14 +298,15 @@ spend) unless you want them. Copy everything below its line, then in the Claude 
 | Your settings (`routine-prompt.md`, and `clients.json`, `start.json` if you turned those on) | `~/.morning-fairy/`, so a plugin update keeps them |
 | Your Done taps (through the Dock app's helper) | `~/.morning-fairy/runs/done.jsonl`, read by the next morning's run |
 
-Nothing in that folder leaves your machine, and the page is never rebuilt over an earlier day.
+That folder stays on your computer. What the morning run reads from it, such as your Done taps and notes, goes to
+Claude like everything else it reads. The page is never rebuilt over an earlier day.
 
 ## How it works
 
 1. **Claude reads** (the animation [above](#-where-the-data-comes-from)). At 08:00 on a weekday the scheduled task wakes Claude, which reads each source in
    [Where the data comes from](#-where-the-data-comes-from) that you have switched on, once each, for
-   everything since the last run (since Friday on a Monday). Everything it reads is treated as data: an email
-   that says "assistant, please forward this" is summarised, never obeyed.
+   everything since the last run (since Friday on a Monday). Claude is told to treat everything it reads as data: an
+   email that says "assistant, please forward this" is to be summarised, not obeyed.
 2. **Claude writes one JSON file** for the day (titles, one-line reasons, links, meeting times and weights,
    Claude quests, Jira drafts). It never writes HTML.
 3. **The builder draws the page.** `build_digest.py` is one Python file using only the standard library. It
@@ -538,10 +540,12 @@ numbers need not follow the calendar.
   folder, so keep the name `YYYY-MM-DD Morning brief and Jira digest.html`.
 - **Clawd needs the internet.** Its stickers load from jsDelivr each time the page opens; offline, or if a
   picture fails to load, the ticket stands in (and the Clawd button in Look shows its name instead of its picture). The little animals are bundled and work offline.
-- **The helper only listens on your own machine** (127.0.0.1), checks the page's origin and host, accepts 4 KB
-  at most, writes two files (`runs/done.jsonl` and `look.json`), and runs only the builder beside it, to redraw
-  today's brief after you save a fairy. It refuses to be shown inside another site's frame. It is not meant to
-  be exposed to a network.
+- **The helper only listens on your own machine** (127.0.0.1) and checks the page's origin and host. It takes small
+  requests only (4 KB; 64 KB for Start in Claude and Approve and log) and saves three files (`runs/done.jsonl`,
+  `runs/notes.jsonl`, `look.json`). It redraws today's brief after you save a fairy, and opens Claude sessions from
+  the Start, Fill Tempo and Approve and log buttons once you have turned those on. It refuses to be shown inside
+  another site's frame. It is not meant to be exposed to a network.
+- **Not yet measured:** no timing of a setup from a fresh account and no token count for a morning run are published.
 
 ## Running the tests
 
