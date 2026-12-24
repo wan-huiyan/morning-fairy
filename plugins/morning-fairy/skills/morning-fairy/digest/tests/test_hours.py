@@ -24,6 +24,7 @@ import build_digest as bd  # noqa: E402
 import serve  # noqa: E402
 
 _TMP = Path(tempfile.mkdtemp(prefix="mf-hours-"))
+HOURS_MD = DIGEST.parent / "references" / "hours.md"  # the hours rules every hours session is told to follow
 FILL = {"tempo_url": "https://example.atlassian.net/tempo#!/my-work/week",
         "work_items": "Meetings go on ADMIN-8.", "folder": str(_TMP)}
 
@@ -140,10 +141,22 @@ class RenderHours(Config, unittest.TestCase):
         prompt = self.page_prompt()
         self.assertEqual(bd.render_hours(HOURS, []).count("data-fill-go"), 1)
         for want in ("{date}", "{day}", FILL["tempo_url"], FILL["work_items"], str(DIGEST / "measure_session_hours.py"),
-                     str(DIGEST.parent / "SKILL.md")):
+                     str(HOURS_MD)):
             self.assertIn(want, prompt)
         self.assertNotIn("\n", prompt)
-        self.assertNotRegex(prompt, r"\{(skill_md|measure|tempo_url|work_items)\}")
+        self.assertNotRegex(prompt, r"\{(skill_md|hours_md|measure|tempo_url|work_items)\}")
+
+    def test_every_session_prompt_names_a_file_that_holds_the_hours_rules(self):
+        self.use_config(FILL)
+        rules = HOURS_MD.read_text(encoding="utf-8")
+        self.assertIn("Timesheet hours", rules)
+        self.assertIn("**Guard rails for the attended session.**", rules)
+        for prompt in (serve.fill_template(FILL), bd.fill_prompt_template()):
+            self.assertIn(str(HOURS_MD), prompt)
+        for prompt_file in (serve.FILL_PROMPT, serve.LOG_PROMPT, serve.LOG_API_PROMPT):
+            text = prompt_file.read_text(encoding="utf-8")
+            self.assertIn("{hours_md}", text, prompt_file.name)
+            self.assertNotIn("{skill_md}", text, prompt_file.name)
 
     def test_no_fill_tempo_block_means_no_button(self):
         for block in (None, {}, {"tempo_url": "  "}, {"work_items": "x"}, "not a dict"):

@@ -118,8 +118,31 @@ describe("README", () => {
 describe("SKILL.md reference files", () => {
   const md = readFileSync(skillMdPath, "utf-8");
   const refs = [...md.matchAll(/<skill>\/(references\/[\w.-]+\.md)/g)].map((m) => m[1]);
-  it("Scout and Cloud spend live in files read only when switched on", () => {
-    assert.deepEqual([...new Set(refs)].sort(), ["references/cloud-spend.md", "references/scout.md"]);
+  it("Hours, Scout and Cloud spend live in files read only when switched on", () => {
+    assert.deepEqual([...new Set(refs)].sort(), ["references/cloud-spend.md", "references/hours.md", "references/scout.md"]);
+  });
+  it("a run with hours on reads references/hours.md before it reads any source", () => {
+    const run = md.slice(md.indexOf("\n## 1. The run"), md.indexOf("\n## 2. Build the page"));
+    const read = run.indexOf("<skill>/references/hours.md");
+    assert.ok(read > 0 && read < run.indexOf("\n1. **Calendar:**"), "section 1 must name hours.md before its step 1");
+  });
+  it("section 6 is a pointer, and the hours rules are in references/hours.md", () => {
+    const section = md.slice(md.indexOf("\n## 6. Timesheet hours"), md.indexOf("\n## 7. Scout"));
+    assert.ok(section.length > 100 && section.length < 900, `section 6 is ${section.length} characters`);
+    for (const want of ["<home>/clients.json", "<skill>/references/hours.md", "do not read that file"])
+      assert.ok(section.replace(/\s+/g, " ").includes(want), `section 6 lacks ${want}`);
+    const hours = readFileSync(resolve(dirname(skillMdPath), "references/hours.md"), "utf-8");
+    for (const rule of [
+      "**Off by default.**",
+      "**Guard rails for the attended session.**",
+      "**This step reads and proposes. It does not write.**",
+      "never use Log All Activities, never use Submit Period",
+      "Never imply a day is empty because you could not look.",
+    ]) {
+      assert.ok(hours.replace(/\s+/g, " ").includes(rule), `references/hours.md lacks: ${rule}`);
+      assert.ok(!md.replace(/\s+/g, " ").includes(rule), `SKILL.md still carries: ${rule}`);
+    }
+    assert.ok(md.includes("**Jira on several sites.**"), "the Jira note is needed with hours off");
   });
   it("every reference file the skill names exists and has text", () => {
     for (const ref of refs) {

@@ -2,7 +2,7 @@
 """How many hours did each project get, measured from Claude session logs.
 
 This is a PROXY for a timesheet, not a measurement of the working day. Read the
-"What this number is and is not" section of the morning-fairy SKILL.md section "Timesheet hours (optional)"
+"What this number is and is not" part of the morning-fairy skill's references/hours.md
 before putting a figure from here in front of anyone.
 
 The method, in one paragraph: every session transcript under ~/.claude/projects

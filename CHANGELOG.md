@@ -1,5 +1,8 @@
 # Changelog
 
+- **1.33.2** (2026-12-24): the timesheet hours instructions moved out of SKILL.md into `references/hours.md`, read only
+  when hours are on (`clients.json` exists) or you ask about them; a run with hours on reads it before any source. The words are unchanged. "Jira on several sites"
+  stays in SKILL.md, since it applies with hours off. The Fill Tempo and Approve and log prompts name the new file.
 - **1.33.1** (2026-12-23): the Scout and Cloud spend instructions moved out of SKILL.md into `references/`, read only
   when you switch those parts on. The words are unchanged. The README now compares morning-fairy with Claude's own
   `morning` skill.
@@ -9,7 +12,7 @@
   note shapes its Claude ask and shows on the card. Notes last 30 days and are guidance, never permission to send.
 - **1.32.1** (2026-12-21): behind a company proxy that inspects HTTPS (Netskope, Zscaler), `tempo_day.py` uses
   `truststore` when it is installed, so it trusts the system's certificates with checks still on. SKILL.md and the
-  README say why Kai's Jira connector can fail some mornings with "self-signed certificate in certificate chain",
+  README say why a multi-site Jira connector can fail some mornings with "self-signed certificate in certificate chain",
   and point to its fix.
 - **1.32.0** (2026-12-04): Start in Claude, Fill Tempo and Approve and log open a new Code session in the Claude
   desktop app (`claude://code/new`) in the right folder, with the prompt typed in and waiting for Enter. Without the
