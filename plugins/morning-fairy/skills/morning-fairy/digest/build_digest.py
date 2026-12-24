@@ -1305,10 +1305,10 @@ def fill_prompt_template():
         return ""
     here = FILL_PROMPT_FILE.parent
     items = cfg.get("work_items")
-    val = {"skill_md": str(here.parent / "SKILL.md"), "measure": str(here / "measure_session_hours.py"),
+    val = {"hours_md": str(here.parent / "references" / "hours.md"), "measure": str(here / "measure_session_hours.py"),
            "tempo_url": cfg["tempo_url"].strip(), "work_items": items if isinstance(items, str) else ""}
     # one pass, so text from the config is never itself searched for placeholders
-    t = re.sub(r"\{(skill_md|measure|tempo_url|work_items)\}", lambda m: val[m.group(1)], t)
+    t = re.sub(r"\{(hours_md|measure|tempo_url|work_items)\}", lambda m: val[m.group(1)], t)
     return " ".join(t.split())
 
 

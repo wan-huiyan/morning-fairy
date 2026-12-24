@@ -139,6 +139,7 @@ class Meetings(unittest.TestCase):
         self.assertIn("work item ADM-8, 0h30, starting at 13:30 (a calendar meeting: log it at that time), non-billable", p)
         self.assertEqual(p.count("starting at"), 1, "a malformed start never reaches the prompt")
         self.assertIn("Never merge meetings into one worklog", p)
+        self.assertIn(str(Path(serve.__file__).resolve().parent.parent / "references" / "hours.md"), p)
 
 
 class Route(Config, unittest.TestCase):

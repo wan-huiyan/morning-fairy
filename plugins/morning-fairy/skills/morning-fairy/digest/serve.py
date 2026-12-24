@@ -190,9 +190,9 @@ def fill_template(cfg):
     does the same for the page (a test compares the two)."""
     t = FILL_PROMPT.read_text(encoding="utf-8")
     items = cfg.get("work_items")
-    val = {"skill_md": str(CODE.parent / "SKILL.md"), "measure": str(CODE / "measure_session_hours.py"),
+    val = {"hours_md": str(CODE.parent / "references" / "hours.md"), "measure": str(CODE / "measure_session_hours.py"),
            "tempo_url": cfg["tempo_url"].strip(), "work_items": items if isinstance(items, str) else ""}
-    t = re.sub(r"\{(skill_md|measure|tempo_url|work_items)\}", lambda m: val[m.group(1)], t)
+    t = re.sub(r"\{(hours_md|measure|tempo_url|work_items)\}", lambda m: val[m.group(1)], t)
     return " ".join(t.split())
 
 
@@ -373,8 +373,8 @@ def log_prompt(brief, day, rows, cfg):
                      + (f"'{desc}'" if api else f'"{desc.replace(chr(34), chr(39))}"'))
     tempo = api and " ".join([shlex.quote(os.path.expanduser(api["python"])), "-I", shlex.quote(str(TEMPO_DAY)),
                               "--site", api["site"], "--tempo-host", api["host"]])
-    val = {"skill_md": str(CODE.parent / "SKILL.md"), "tempo_url": cfg["tempo_url"].strip(), "tempo": tempo or ""}
-    t = re.sub(r"\{(skill_md|tempo_url|tempo)\}", lambda m: val[m.group(1)],
+    val = {"hours_md": str(CODE.parent / "references" / "hours.md"), "tempo_url": cfg["tempo_url"].strip(), "tempo": tempo or ""}
+    t = re.sub(r"\{(hours_md|tempo_url|tempo)\}", lambda m: val[m.group(1)],
                (LOG_API_PROMPT if api else LOG_PROMPT).read_text(encoding="utf-8"))
     t = " ".join(t.split())
     return (t.replace("{rows}", "; ".join(lines) + ".").replace("{date}", day.isoformat())
