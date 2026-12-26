@@ -1,9 +1,9 @@
-<p align="center">
-  <img src="docs/hero.svg" width="720" alt="morning-fairy: a ticket mascot standing on the hills of the day, under a smiling sun"/>
-</p>
+<h1 align="center"><img src="docs/hero.svg" width="640" alt="morning-fairy: a ticket mascot standing on the hills of the day, under a smiling sun"/></h1>
 
-<h1 align="center">morning-fairy ✨</h1>
-<p align="center"><em>Your day, drawn as a little world, every weekday morning.</em></p>
+<p align="center">
+  <img src="docs/world-tour.gif" width="640" alt="Dragging the sun across the day and back, a click on the mascot that makes it pull a face, then switching between the garden, cosmic, candy and caterpillar worlds in the Look panel, switching to dark and opening the time machine"/>
+  <br/><sub>Drag the sun and the mascot walks the day; click the mascot and it reacts. Switch worlds in Look (garden, cosmic, candy, caterpillar), switch to dark, open the time machine. (All data here is made up.)</sub>
+</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/wan-huiyan/morning-fairy" alt="license"/></a>
@@ -20,6 +20,8 @@
 
 **See it on made-up data first, with nothing connected:** [install it](#quick-start), then say
 `show me the morning fairy demo`.
+
+<img src="docs/readme/hills.svg" width="100%" alt=""/>
 
 ## Claude already has a morning brief. Which one?
 
@@ -41,21 +43,14 @@ to remember what you did and to draft your Jira updates, and are happy to do a o
 "Not mentioned" means the built-in skill's instructions do not describe it. This comparison comes from reading those
 instructions on 23 December 2026. The two were not run side by side, and the built-in skill may have changed since.
 
-<p align="center">
-  <img src="docs/world-tour.gif" width="760" alt="Dragging the sun across the day and back, a click on the mascot that makes it pull a face, then switching between the garden, cosmic, candy and caterpillar worlds in the Look panel, switching to dark and opening the time machine"/>
-  <br/><sub>Drag the sun and the mascot walks the day; click the mascot and it reacts. Switch worlds in Look (garden, cosmic, candy, caterpillar), switch to dark, open the time machine. (All data here is made up.)</sub>
-</p>
-
 ## What it is, and why
 
 Most mornings start with five tabs: calendar, inbox, chat, Jira, and whatever was left half done yesterday.
 morning-fairy reads them once, sorts what it found into **needs you today**, **already resolved** and **not
 worth your time**, and draws the result as one page you can take in at a glance.
 
-The page is built to be *enjoyed*, not just read. The day is a landscape: the ground rises at each meeting by
-how heavy it is, the sun rides from 8 AM to 6 PM, and a small mascot stands at "now" with a face that
-matches your morning (a sweat drop when something is overdue, starry eyes when nothing waits on you, sleepy
-after 6). When you finish something, you tap **Done** and watch it get crossed off and fly down into Resolved.
+The page is built to be *enjoyed*, not just read. The day is a landscape, a small mascot stands at "now" with a face that
+matches your morning, and a to-do you mark **Done** is crossed off and flies down into Resolved.
 
 <p align="center">
   <img src="docs/done-flight.gif" width="760" alt="Tapping Done: a heart burst, a pen stroke crosses the card off, and the card flies down into the Resolved list"/>
@@ -66,6 +61,8 @@ after 6). When you finish something, you tap **Done** and watch it get crossed o
   <img src="docs/hours-and-scout.gif" width="760" alt="The Hours tab: Wednesday's timeline of work blocks per project, a quiet stretch ticked in so the Orchard row grows from 3h20 to 4h25, the Approve and log button, and the week's stacked bars. Then the Scout tab: a flaky-test finder for the Orchard nightly build, accepted, landing on the Quests board under Orchard app"/>
   <br/><sub>Two optional tabs. <b>Hours</b>: your week measured from your local Claude Code logs and calendar, a timeline you click blocks in and out of, and one button that has Claude log the day in Tempo. <b>Scout</b>: web finds tied to your own projects (here, a tool for this week's failing Orchard build); accept one and it joins that project's quests. (Made-up data.)</sub>
 </p>
+
+<img src="docs/readme/hills.svg" width="100%" alt=""/>
 
 ## 🔌 Where the data comes from
 
@@ -78,6 +75,8 @@ morning-fairy has no data of its own. Every morning it reads the tools you alrea
 command-line tools your Claude Code session can reach, and only those. The more you connect, the more of your day
 it can see.
 
+<details><summary>All 14 sources: what the fairy reads each for, and how Claude reaches it</summary>
+
 | Source | What the fairy reads it for | How Claude reaches it | Used by |
 |---|---|---|---|
 | 📅 **Calendar** (Google Calendar) | Today's meetings, which become the hills; tomorrow's meetings to prep for; the meetings that go into your hours | Calendar connector | The day scene (core) |
@@ -89,10 +88,13 @@ it can see.
 | 🐙 **GitHub** | Merged pull requests as evidence for Jira; the live state of anything carried over from yesterday ("to merge" may have merged overnight); Scout searches | The `gh` command-line tool, signed in | Jira drafts; Scout (optional) |
 | ☁️ **Google Cloud** | What BigQuery queries cost this month in each project you work in | `gcloud` and `bq`, signed in | Cloud spend (optional) |
 | 🤖 **Your local Claude Code logs** | The time stamp on every message in the session logs Claude Code keeps on this computer (`~/.claude/projects/`), turned into hours per project. Sessions you run elsewhere (claude.ai, Claude Code on the web, another machine) are not seen | Local files, no connector | Timesheet hours (optional) |
+| 🌐 **Chrome history** | This Mac's own visits, keeping only those that match a project's `sites`, and the subjects of Gmail emails you opened when they match a project or work item. Read only if you turn on timesheet hours | A local script (`browser_activity.py`); needs Full Disk Access | Timesheet hours (optional) |
 | ⏱ **Tempo** (the timesheet app inside Jira) | What you have already logged, and, after you approve the hours on the page, logging them | Claude in Chrome, signed in to Tempo ([why the browser](#-timesheet-hours-optional-off-by-default)); an Atlassian connector that reaches your Tempo site writes the worklogs. Or, opt-in since 1.29.0, Tempo's own API with a Tempo and a Jira token: Approve and log then needs no browser | Timesheet hours (optional) |
 | 🔭 **The web** | GitHub trending and new skill repos, release notes, AI engineering blogs, Hacker News and Reddit, for ideas that could help your projects | `gh`, web search | Scout (optional) |
 | ✅ **Your Done taps** | What you finished on earlier briefs, so it does not come back as a to-do | `~/.morning-fairy/runs/done.jsonl`, written by the local helper | Automatic |
 | 📝 **Your notes for Claude** | Why a to-do is not needed, or how to resolve it, typed into the box beside Done; the next run closes or follows it | `~/.morning-fairy/runs/notes.jsonl`, written by the local helper | Automatic |
+
+</details>
 
 **How to connect them.** Gmail, Google Calendar, Google Drive, Slack and Atlassian (Jira) are connectors you
 switch on once in Claude ([claude.ai](https://claude.ai) → Settings → Connectors); Claude Code sessions signed in to
@@ -106,27 +108,29 @@ says why and what fixes it.
 A source that cannot be reached one morning does not stop the run: the page is built anyway and says at the top
 which source was missing.
 
-**What it does not read:** your browser history, or any tool you have not given it a connector or a sign-in for.
-The one place it uses your browser is the two hours sessions (Fill Tempo and Approve and log), which start with
+**What it does not read:** any tool you have not given it a connector or a sign-in for. It reads Chrome history only if
+you turn on [timesheet hours](#-timesheet-hours-optional-off-by-default) and the app has Full Disk Access. The one place it uses your browser is the two hours sessions (Fill Tempo and Approve and log), which start with
 Claude in Chrome so they can open your Tempo page; like any Claude in Chrome session, they act in your signed-in
 Chrome. When an Atlassian connector reaches your Tempo site, they write the worklogs through it and use the page to
 read the day and check the result. What the morning run finds goes into that morning's brief (on your Desktop) and its files in
 `~/.morning-fairy/`.
+
+<img src="docs/readme/hills.svg" width="100%" alt=""/>
 
 ## What you get
 
 | | Feature | The specifics |
 |---|---|---|
 | 🌍 | **Four worlds** | Storybook garden, Cosmic orbit, Candy pop and Caterpillar, each with a light and a dark version (8 looks), its own cursor wand and its own fairy dust. In the caterpillar world the day is a leaf, the caterpillar's body is the part of the day already lived, and at 6 PM it curls into a cocoon. |
-| 🗺️ | **The day scene** | Hills rise at each real meeting by its weight (1 to 3). Drag the sun to scrub through the day; let go and it snaps back to now. Click a hill or its sign to open that meeting; click an admin clipboard to open its admin row. |
+| 🗺️ | **The day scene** | Hills rise at each real meeting by its weight (1 to 3) and the sun rides from 8 AM to 6 PM. Drag the sun to scrub through the day; let go and it snaps back to now. Click a hill or its sign to open that meeting; click an admin clipboard to open its admin row. |
 | 🎟️ | **A mascot with moods** | 4 moods: calm, sweat (something overdue), starry (nothing waits), sleepy (after 6 PM). The ticket's eyes follow your pointer. **Click it** (on the hill, or top left) and it reacts: the ticket hops and pulls a face (a grin, heart eyes, surprise, a wink) as hearts or stars float up; Nib and Pip pull the same faces; Clawd plays a sticker. Five quick clicks make either one dizzy. It also grins when you tick a box, looks startled when you untick one, gets heart eyes on Done, and now and then does something by itself. |
-| 🧚 | **Four mascots** | Tap a picture at the top of Look to switch the mascot: the ticket, Nib (a wax crayon drawn in crayon, its lines wobbling like hand-drawn animation), Pip (a little laptop whose face glows on its screen), or Clawd. A little dog draws every tab and icon on the page, with 5 small moves. |
-| 🔌 | **What your fairy reads** | Look lists the sources this morning's brief read and the ones it did not, with one button that copies a prompt asking Claude to help set up the rest. |
-| ✅ | **The Done flight** | A world-themed burst, a pen stroke across the card, then the card flies into Resolved. Undo flies it back to its place. |
+| 🧚 | **Four mascots** | Tap a picture at the top of Look to switch the mascot: the ticket, Nib (a wax crayon drawn in crayon, its lines wobbling like hand-drawn animation), Pip (a little laptop whose face glows on its screen), or Clawd. A little dog draws the tabs and icons, with 5 small moves. |
+| 🔌 | **What your fairy reads** | Look lists the sources this morning's brief read and the ones it did not, with a button that helps you set up the rest. |
+| ✅ | **The Done flight** | A world-themed burst and a pen stroke. Undo flies the card back to its place. |
 | 📝 | **Notes for Claude** | A "Note for Claude" box beside Done on each to-do: say why it is not needed, or how to resolve it. Tomorrow's run reads it: a not-needed to-do goes to Resolved as "You said: ...", a how-to note shapes Claude's ask and shows on the card. Needs the local helper. |
 | 🧚 | **Quests for Claude** | Tasks Claude can pick up, grouped by project, each with a size ("about 20 min") and a "Copy for &lt;project&gt;" prompt that names the folder to open. Optionally, a **Start in Claude** button opens the session for you. |
-| 🔭 | **Scout: worth a look** | Optional. A chapter of web finds (trending repos, release notes, credible blogs and discussion, one wildcard) that could improve your work, each saying which of your projects it helps and why. They are offers, not to-dos: nothing waits on you, no Done pill, and each ask is read-and-assess only. |
-| 💸 | **Cloud spend** | Optional. What BigQuery queries have cost this month in each Google Cloud project you work in: a little bar per day, the month-end pace, the account that spent most, and a sweating mascot when a day jumps. |
+| 🔭 | **Scout: worth a look** | Optional. A chapter of web finds that could improve your work, each saying which of your projects it helps and why. [More](#-scout-optional-off-by-default). |
+| 💸 | **Cloud spend** | Optional. This month's BigQuery query cost in each Google Cloud project you work in, and a sweating mascot when a day jumps. [More](#-cloud-spend-optional-off-by-default). |
 | 🎫 | **Jira drafts, tick to apply** | Each proposed update shows the exact text the ticket will get, the private evidence behind it, and a confidence line. Nothing is written until you paste it back. Tickets that already match sit folded underneath as "Already up to date". |
 | 🕰️ | **Time machine** | A month calendar plus a row of recent mornings. Pick a day to see what it said and what got done, then open that brief exactly as it was. |
 | 📐 | **Three layouts** | Picked in Look. Scene (signposts on the hills; it always opens on the scene alone, with no section open), Tabs, and Deck (tap the card in the middle, or its Enlarge button, and it grows into a big reading view). Until you pick one, the page follows your window: the scene when it's wide, tabs when it's narrow or on a phone. |
@@ -157,13 +161,14 @@ read the day and check the result. What the morning run finds goes into that mor
 <td width="25%" align="center"><img src="https://cdn.jsdelivr.net/gh/alwinecor/clawd-stickers@516f40536c9e3aaaa9995c267daad6e4d45e3d80/dev-life/gif/hello.gif" width="48%" alt="Clawd waving hello"/><img src="https://cdn.jsdelivr.net/gh/alwinecor/clawd-stickers@516f40536c9e3aaaa9995c267daad6e4d45e3d80/dev-life/gif/passed.gif" width="48%" alt="Clawd celebrating a green tick"/><br/><img src="https://cdn.jsdelivr.net/gh/alwinecor/clawd-stickers@516f40536c9e3aaaa9995c267daad6e4d45e3d80/dev-life/gif/sleep.gif" width="48%" alt="Clawd asleep in a night cap"/><img src="https://cdn.jsdelivr.net/gh/alwinecor/clawd-stickers@516f40536c9e3aaaa9995c267daad6e4d45e3d80/dev-life/gif/coffee.gif" width="48%" alt="Clawd sipping a coffee"/><br/><sub><b>Clawd</b>: fan-art stickers by <a href="https://github.com/alwinecor/clawd-stickers">alwinecor</a></sub></td>
 </tr>
 </table>
-<p align="center"><sub>Each mascot clicked: a grin, heart eyes, surprise, a wink, then five quick clicks for dizzy. Clawd plays a sticker
+<p align="center"><sub>Each mascot clicked five ways. Clawd plays a sticker
 instead; its stickers load from the artist's repository as you read this page and are not part of this one. (Made-up data.)</sub></p>
 
-- **Mascot: the ticket, Nib, Pip or Clawd**, four pictures, no words. The brief's own blue ticket; **Nib**, a wax crayon
-  drawn in crayon; **Pip**, a little laptop with its face on the screen (both drawn inside the page, with the ticket's moods
-  and faces); or **Clawd**, as fan-art stickers loaded from the artist's own repository (Clawd's picture on the switch loads only when you open Look). The switch saves through the local helper: open the brief from the Dock app (or
-  `launch.sh`), tap the other mascot, and it writes `~/.morning-fairy/look.json` and rebuilds today's brief. Opened
+<details><summary>More on the mascot switch, the little dog icons and "What your fairy reads"</summary>
+
+- **The mascot switch** is four pictures, no words, at the top of Look. Nib and Pip are drawn inside the page, with the ticket's moods and faces;
+  Clawd's picture on the switch loads only when you open Look. The switch saves through the local helper: open the brief from the Dock app (or
+  `launch.sh`), tap another mascot, and it writes `~/.morning-fairy/look.json` and rebuilds today's brief. Opened
   straight from the file, the switch says to open it from the Dock app instead.
 - **The little dog icons.** One fanfan style (the dog, thick lines, shiny eyes) draws the tabs and signposts, quest
   rows, the Done box, empty lists and the browser-tab icon (asleep after 6 PM), with five small moves: wake,
@@ -176,15 +181,11 @@ instead; its stickers load from the artist's repository as you read this page an
   fairy", names the missing sources, and asks Claude to check which ones you can connect and which would help you,
   changing nothing until you say yes.
 
+</details>
+
+<img src="docs/readme/hills.svg" width="100%" alt=""/>
+
 ## Quick start
-
-### Set up with your mascot (since 1.31.0)
-
-After installing (step 1 below), say **"set up morning fairy"** in Claude Code. Claude checks your Mac, then opens a page where the mascot you pick
-walks you through the essentials one step at a time (your data folder, Google Calendar, Gmail, Slack, your projects)
-and checks each one for real: the page asks each connector one harmless read-only question and shows only "connected"
-or not, never your mail, events or messages. Tempo hours and the other extras wait as cards for whenever you want
-them. When you have done a step on your Mac, say "recheck my setup".
 
 **1. Install it** (type these in Claude Code):
 
@@ -203,13 +204,23 @@ cp -R ~/morning-fairy-src/plugins/morning-fairy/skills/morning-fairy ~/.claude/s
 Then start a new Claude Code session so it sees the skill.
 </details>
 
+### Set up with your mascot (since 1.31.0)
+
 **2. Say this to Claude:**
 
 ```
 set up morning fairy
 ```
 
-Claude walks you through it once. Allow about ten minutes (an estimate):
+Claude checks your Mac, then opens a page where the mascot you pick walks you through the essentials one step at a time
+(your data folder, Google Calendar, Gmail, Slack, your projects) and checks each one for real: the page asks each
+connector one harmless read-only question and shows only "connected" or not, never your mail, events or messages. Tempo
+hours and the other extras wait as cards for whenever you want them. When you have done a step on your Mac, say
+"recheck my setup". Then Claude walks you through the rest once. Allow about ten minutes (an estimate).
+
+<details><summary>What setup checks, asks and builds, in 7 steps, with an example</summary>
+
+If the page cannot be published, Claude does the checks in the chat instead.
 
 1. **Checks your computer** with `doctor.py`: Python, the folders the brief writes to, `gh` and `gcloud` and
    whether they are signed in, and your optional settings. Each problem comes with a one-line fix; "off" only
@@ -234,7 +245,9 @@ Claude: Your computer is ready (gh signed in; gcloud not installed, so Cloud spe
         switch it on in claude.ai, Settings, Connectors, or carry on without it.
 ```
 
-Run the check-up yourself any time:
+</details>
+
+<details><summary>Run the check-up yourself any time</summary>
 
 ```bash
 # installed as a plugin
@@ -242,6 +255,8 @@ python3 -I "$(ls -dt ~/.claude/plugins/cache/*/morning-fairy/*/skills/morning-fa
 # copied by hand
 python3 -I ~/.claude/skills/morning-fairy/digest/doctor.py
 ```
+
+</details>
 
 **Just want to look first?** Say "show me the morning fairy demo". Claude builds two made-up mornings (11 and 12
 March 2026, no connectors needed) and opens the newer one; click the clock in the top row to jump back to the
@@ -253,6 +268,8 @@ The demo pages go to a new temporary folder.
 ## 🌅 Set up your daily brief by hand
 
 "Set up morning fairy" does all of this with you. To do it yourself: four steps, once.
+
+<details><summary>The four steps: Dock app, morning schedule, first brief</summary>
 
 **1. Put the mascot on your Dock (macOS).**
 
@@ -288,18 +305,9 @@ spend) unless you want them. Copy everything below its line, then in the Claude 
 
 **3. Build today's brief now** so the Dock app has something to open: in Claude Code, say "build my brief".
 
-**4. That's it: every morning looks after itself.**
+**4. That's it: every morning looks after itself.** [How it works](#how-it-works) lists where each thing goes.
 
-| Each weekday at 08:00 | Where it goes |
-|---|---|
-| A new page, `2026-03-12 Morning brief and Jira digest.html` | Your Desktop. Earlier days stay there, and the time machine links them. |
-| That day's content, the streak, the admin log | `~/.morning-fairy/runs/`, outside the skill folder, so updates never touch it |
-| Your mascot (from Look) | `~/.morning-fairy/look.json`, read by every morning's build |
-| Your settings (`routine-prompt.md`, and `clients.json`, `start.json` if you turned those on) | `~/.morning-fairy/`, so a plugin update keeps them |
-| Your Done taps (through the Dock app's helper) | `~/.morning-fairy/runs/done.jsonl`, read by the next morning's run |
-
-That folder stays on your computer. What the morning run reads from it, such as your Done taps and notes, goes to
-Claude like everything else it reads. The page is never rebuilt over an earlier day.
+</details>
 
 ## How it works
 
@@ -310,22 +318,32 @@ Claude like everything else it reads. The page is never rebuilt over an earlier 
 2. **Claude writes one JSON file** for the day (titles, one-line reasons, links, meeting times and weights,
    Claude quests, Jira drafts). It never writes HTML.
 3. **The builder draws the page.** `build_digest.py` is one Python file using only the standard library. It
-   escapes every text field, keeps only `https` links, and puts everything into one self-contained HTML file
-   (the one exception: Clawd's stickers load as pictures from the artist's repository: when Clawd is your mascot, a sticker each time it reacts (a mood, a click, Done, or now and then by itself,
-   at most twice in a row while nobody uses the page),
-   and one picture for the Clawd button the first time you open Look).
+   escapes every text field, keeps only `https` links, and puts everything into one HTML file. Two things in it still
+   come from the internet: fonts from Google Fonts, and Clawd's pictures from the artist's repository. If Clawd is your
+   mascot, a sticker loads each time it reacts (a mood, a click, Done, or now and then by itself, at most twice in a row
+   while nobody uses the page). If not, only the picture on the Clawd button loads, the first time you open Look.
 4. **You act.** Tick the Jira rows you agree with, accept the quests you want, tap Done on what you finished,
    then press **Copy ticked** and paste the result back to Claude. Claude applies only what you pasted.
 
-Day-to-day data (each morning's JSON, the streak, the admin log, your Done taps) lives in `~/.morning-fairy/runs/`,
-and your fairy in `~/.morning-fairy/look.json`, outside the skill folder, so a plugin update never loses them. Set
-`MORNING_FAIRY_HOME` to move both.
+| Each weekday at 08:00 | Where it goes |
+|---|---|
+| A new page, `2026-03-12 Morning brief and Jira digest.html` | Your Desktop. Earlier days stay there, and the time machine links them. |
+| That day's content, the streak, the admin log | `~/.morning-fairy/runs/`, outside the skill folder, so updates never touch it |
+| Your mascot (from Look) | `~/.morning-fairy/look.json`, read by every morning's build |
+| Your settings (`routine-prompt.md`, and `clients.json`, `start.json` if you turned those on) | `~/.morning-fairy/`, so a plugin update keeps them |
+| Your Done taps (through the Dock app's helper) | `~/.morning-fairy/runs/done.jsonl`, read by the next morning's run |
+
+That folder stays on your computer. What the morning run reads from it, such as your Done taps and notes, goes to
+Claude like everything else it reads. The page is never rebuilt over an earlier day. `~/.morning-fairy/` is outside the skill folder, so a plugin update never loses it. Set
+`MORNING_FAIRY_HOME` to move it.
 
 The optional local helper, `digest/launch.sh`, starts a tiny server on `127.0.0.1:8765` so Done taps are saved
 across browsers and the next morning knows what you finished. Without it, taps stay in that one browser. It also
 saves the mascot you pick in Look and rebuilds today's brief with it. **After updating the plugin, restart the
 helper** (`pkill -f 'morning-fairy/digest/serve.py'`, then click the Dock app), or the one already running stays on
 the old version and cannot save a mascot.
+
+<img src="docs/readme/hills.svg" width="100%" alt=""/>
 
 ## ▶️ Start in Claude (optional, macOS, off by default)
 
@@ -335,18 +353,21 @@ session you open yourself, in the folder it names. That way you choose the sessi
 **Start in Claude** does that step for you. Press it on a project (or on one quest) and the local helper opens
 a new Code session in the Claude desktop app, in that project's folder, with the same prompt typed in and waiting
 for you to press Enter, one session per project. Without the desktop app (or with `"open_in": "terminal"` in
-`start.json`) it opens Terminal and runs `claude` on the prompt instead. Turn it on with:
+`start.json`) it opens Terminal and runs `claude` on the prompt instead.
+
+**In the desktop app, a session uses the app's own defaults:** its default model, its default permission mode, and
+Claude in Chrome whenever the app has it on. Check those in the app's settings before you rely on Start.
+
+**In Terminal, Start runs the prompt straight away, in your own default Claude Code permission mode.** Whatever mode you
+normally start `claude` in is the mode these sessions get: if that lets Claude edit files or run commands
+without asking, so will they. If you would rather read the prompt first, or pick a mode, use Copy instead.
+
+<details><summary>How to turn it on, and what keeps it contained</summary>
 
 ```bash
 cp <skill>/digest/start.example.json ~/.morning-fairy/start.json
 # then set "root" to the folder your projects live in, e.g. "~/Documents"
 ```
-
-**In the desktop app, a session uses the app's own defaults:** its default model, its default permission mode, and
-Claude in Chrome whenever the app has it on. Check those in the app's settings before you rely on Start.
-**In Terminal, Start runs the prompt straight away, in your own default Claude Code permission mode.** Whatever mode you
-normally start `claude` in is the mode these sessions get: if that lets Claude edit files or run commands
-without asking, so will they. If you would rather read the prompt first, or pick a mode, use Copy instead.
 
 What keeps it contained:
 
@@ -360,10 +381,17 @@ What keeps it contained:
 - The buttons appear only when the brief is opened through the helper (`serve.py`) and `start.json` exists.
   Without either, the board offers Copy only.
 
+</details>
+
 ## 🔭 Scout (optional, off by default)
 
 The Scout tab, "Worth a look", is a short list of things the morning run found on the web this week that could
-improve your work, with a line on which project each helps, why, and how you might use it. It searches four lanes,
+improve your work, with a line on which project each helps, why, and how you might use it. It is off until you ask for it,
+because it searches the web. The finds are offers, not to-dos: nothing is installed or changed for you.
+
+<details><summary>Where it searches, how to turn it on, and its rules</summary>
+
+It searches four lanes,
 up to 8 finds and no more than 3 from one lane: skills and agent tooling (GitHub trending, new skill repos,
 Anthropic and Claude news), your stack's release notes, posts by credible people (a few AI engineering blogs,
 Hacker News, Reddit through web search), and one wildcard from outside your stack. One script reads every feed at
@@ -371,7 +399,7 @@ once; add your own stack's release notes and blogs in `~/.morning-fairy/scout_fe
 `digest/scout_feeds.example.json`). Stars alone never make a find credible. It never shows the same link twice in
 14 mornings, and lists only what that run actually opened, with its real link.
 
-It is off until you ask for it, because it searches the web: keep step 7 in `routine-prompt.md` and fill in one
+To turn it on, keep step 7 in `routine-prompt.md` and fill in one
 line about your projects and their stack. The finds are **offers, not to-dos**. They are left out of every count of
 what waits on you (the mascot's mood, the summary blocks, the tab badges, the time machine) and have no Done pill.
 Each one may carry a read-and-assess ask ("read this README and say whether it beats what I use now"); an ask never
@@ -379,29 +407,48 @@ installs, clones, runs or changes anything, because installing is your call, in 
 pages are treated as data, never as instructions. The full rules are in
 [references/scout.md](plugins/morning-fairy/skills/morning-fairy/references/scout.md), read only when Scout is on.
 
+</details>
+
 ## 💸 Cloud spend (optional, off by default)
 
-The Spend tab shows what BigQuery queries have cost this month in each Google Cloud project you are working in. A
-project counts when your own login ran a query there in the last 30 days, so the list follows your work without
+The Spend tab shows what BigQuery queries have cost this month in each Google Cloud project you are working in. The figures
+are **estimates of BigQuery query cost only**: list price, not storage or other services, and before any free tier or credits.
+You name a project of your own to pay for the reads.
+
+<details><summary>What counts, what each row shows, and how to turn it on</summary>
+
+A project counts when your own login ran a query there in the last 30 days, so the list follows your work without
 you keeping it. Each row has a small bar for every day of the month, the change on the same days last month, a
 month-end estimate from the last week's pace, and the account that spent most; a day that jumped is called out by
 name. Projects under $0.50 fold into one line. The spend is split into **Your patch** (your own login, plus your
 pipelines' service accounts if you list them in `~/.morning-fairy/spend_accounts.json`) and **The neighbours**
 (everyone else in the same projects), in the summary bar, on each row and inside each day's bar.
 
-It needs the `gcloud` and `bq` command-line tools, signed in. Keep step 8 in `routine-prompt.md` and name a project
-of your own to pay for the reads (a few cents a day), so watching a client's project never lands on their bill.
-The figures are **estimates of BigQuery query cost only**: bytes billed at the on-demand list price, not storage or
-other services, and before any free tier or credits. The full rules are in
+It needs the `gcloud` and `bq` command-line tools, signed in. Keep step 8 in `routine-prompt.md` and name that paying
+project there (a few cents a day), so watching a client's project never lands on their bill.
+The figures are bytes billed at the on-demand list price. The full rules are in
 [references/cloud-spend.md](plugins/morning-fairy/skills/morning-fairy/references/cloud-spend.md), read only when
 Cloud spend is on.
+
+</details>
 
 ## ⏱ Timesheet hours (optional, off by default)
 
 If you fill in a timesheet, the brief can work out where your week went and show you the days you have
 not logged yet — the last seven days up to yesterday, never today.
 
-It is **off until you turn it on**, because it needs to know which folder belongs to which project:
+It is **off until you turn it on**. Then it reads the Claude Code logs on this computer, your calendar, and the Slack messages
+and emails you sent. If the app has Full Disk Access, it also goes through this Mac's Chrome history and keeps only the visits that match your
+projects and the subjects of matching emails you opened in Gmail.
+
+**It is a proxy, not a measurement of your day.** Work away from the keyboard is missing, and a long
+agent run inside an attended session is counted. It ranks the days and shows the shape of the week; you
+decide the hours. The morning run never writes to your timesheet: it proposes, and you save in a session you are
+watching.
+
+<details><summary>Turn it on, what it reads, the Hours tab and the Tempo buttons</summary>
+
+It is off until then because it needs to know which folder belongs to which project:
 
 ```bash
 cp <skill>/digest/clients.example.json ~/.morning-fairy/clients.json
@@ -434,11 +481,6 @@ How it measures: every Claude session transcript carries a timestamp per message
 15 minutes apart are one stretch of work and a longer gap is dropped. Stretches are merged per project
 per day, scheduled runs are excluded, and a day where two projects ran at once is split rather than
 summed — otherwise the parts add up to more hours than you actually sat there.
-
-**It is a proxy, not a measurement of your day.** Work away from the keyboard is missing, and a long
-agent run inside an attended session is counted. It ranks the days and shows the shape of the week; you
-decide the hours. The morning run never writes to your timesheet: it proposes, and you save in a session you are
-watching.
 
 **The Hours tab.** The brief draws the week as one stacked bar per day: each project in its own colour,
 billable work solid, non-billable striped, sessions with no project yet dotted grey, and a tick on each
@@ -485,8 +527,7 @@ Claude desktop app, or Terminal without it).
 
 In the desktop app the session has Claude in Chrome whenever the app has it on, and runs on the app's default model
 (Approve and log can't be put on Sonnet there). In Terminal the session starts as `claude --chrome`, because a Terminal session only gets the Claude in Chrome tools with that
-flag, and it reads your Tempo page in Chrome. So the Claude in Chrome extension must be installed and signed in to
-Tempo. Only the two hours sessions (Fill Tempo and Approve and log) get `--chrome`: sessions started from the Quests board do not, since they can come from mail,
+flag. Only the two hours sessions (Fill Tempo and Approve and log) get `--chrome`: sessions started from the Quests board do not, since they can come from mail,
 chat or web finds and should not have your signed-in browser.
 
 **Approve and log without the browser (opt-in, since 1.29.0).** With a Tempo API token, Approve and log reads and
@@ -519,6 +560,10 @@ prints `MOVED`), and each morning `tempo_day.py --site your-site.atlassian.net s
 this month's item, keeping a backup. It goes by title, because such items are often created months ahead and their
 numbers need not follow the calendar.
 
+</details>
+
+<img src="docs/readme/hills.svg" width="100%" alt=""/>
+
 ## Limitations
 
 - **The hours step is a proxy.** If you turn on timesheet hours, the figures come from how long Claude
@@ -549,6 +594,8 @@ numbers need not follow the calendar.
 
 ## Running the tests
 
+<details><summary>How to run the tests and what they check</summary>
+
 ```bash
 npm test
 ```
@@ -556,13 +603,15 @@ npm test
 The checks cover: the demo builds, the time machine links the earlier morning, the Dock app opens the right brief (on
 macOS), the helper keeps data outside the skill folder, the demo data uses only `example.com`, and no keys or real
 email addresses appear anywhere in the repo. One of them runs the Python tests in
-`plugins/morning-fairy/skills/morning-fairy/digest/tests/` (the look, the two mascots, the Look panel's mascot
+`plugins/morning-fairy/skills/morning-fairy/digest/tests/` (the look, the mascots, the Look panel's mascot
 switch and sources, and the helper's `/look` route: a look is saved only when every field is one of the allowed
 values). On their own:
 
 ```bash
 python3 -I -B -m unittest discover -s plugins/morning-fairy/skills/morning-fairy/digest/tests
 ```
+
+</details>
 
 ## Related
 
